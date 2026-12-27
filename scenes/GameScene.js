@@ -1,3 +1,4 @@
+import {modeOf,modeNames,seededRandom,endlessWave,endlessSpeed,endlessInterval,endlessFormation,rushOrder} from './modes.js';
 import {getMission,phaseFor,formationPositions,bossAngles,makeBossTextures} from './campaign.js';
 import {loadProfile,saveProfile,availableWeapons,applyPermanent,recordRun,draftChoices,applyRunUpgrade} from './progression.js';
 import { getShip, weapons, charge, fireDelay, pulseCost, pulseRadius, shieldRecharge, absorbDamage, makeCombatTextures } from './combatRules.js';
@@ -47,10 +48,12 @@ export default class GameScene extends Phaser.Scene {
         this.dragId = null;
         this.nextShot = 0;
         this.invulnerableUntil = 0;
+        this.mode=modeOf(this.stage);this.random=this.mode==='daily'?seededRandom(this.stage.seed):Math.random;
+        this.modeWave=1;this.bossesKilled=0;this.rushIndex=0;
         this.profile=loadProfile();
-        const baseShip=getShip(data.shipId);
-        this.weaponId=availableWeapons(this.profile,baseShip).includes(data.weaponId)?data.weaponId:baseShip.weapon;
-        const tuned=applyPermanent(this.profile,baseShip,weapons[this.weaponId]);
+        const baseShip=getShip(this.mode==='daily'?'vanguard':data.shipId);
+        this.weaponId=this.mode==='daily'?'spread':availableWeapons(this.profile,baseShip).includes(data.weaponId)?data.weaponId:baseShip.weapon;
+        const tuned=this.mode==='daily'?{ship:{...baseShip},weapon:{...weapons[this.weaponId]},recharge:8500,energy:0}:applyPermanent(this.profile,baseShip,weapons[this.weaponId]);
         this.ship=tuned.ship;this.weapon=tuned.weapon;this.rechargeDelay=tuned.recharge;
         this.nextDraft=12;this.choosingUpgrade=false;this.draftUI=[];this.runUpgradeCount=0;this.runRecorded=false;
         this.lives = this.ship.hull;
@@ -108,7 +111,7 @@ export default class GameScene extends Phaser.Scene {
 
         const textStyle = {fontFamily:'Arial',fontSize:'16px',color:'#edf5ff',backgroundColor:'#172139',padding:{x:12,y:10}};
         panel(this,12,10,776,88,this.accent).setDepth(20);
-        label(this,25,18,this.stage.name.toUpperCase(),12,hex(this.accent)).setDepth(21);
+        label(this,25,18,(this.mode==='campaign'?this.stage.name:modeNames[this.mode]).toUpperCase(),12,hex(this.accent)).setDepth(21);
         this.scoreText=label(this,25,37,'000000',24,palette.text,{fontStyle:'bold'}).setDepth(21);
         this.killText=label(this,25,71,'HOSTILES 0',11,palette.muted).setDepth(21);
         label(this,205,18,this.ship.name+' / HULL',12,hex(this.ship.color)).setDepth(21);
@@ -131,8 +134,10 @@ export default class GameScene extends Phaser.Scene {
         const [delay, speed] = settings[this.stage.difficulty] || settings.Medium;
         this.enemySpeed = speed;
         this.spawnEvent = null;
-        this.showBanner(this.mission.name+'\n'+this.mission.brief,3);
-        this.asteroidEvent = this.time.addEvent({ delay: 3000, callback: this.spawnAsteroid, callbackScope: this, loop: true });
+        if(this.mode==='bossrush'){this.mission=getMission({name:rushOrder[0]});this.missionState='boss';this.spawnBoss(false);}
+        else if(this.mode==='endless')this.showBanner('ENDLESS SURVIVAL\nStay alive as long as possible',3);
+        else this.showBanner((this.mode==='daily'?'DAILY CHALLENGE / '+this.stage.day+'\n':'')+this.mission.name+'\n'+this.mission.brief,3);
+        this.asteroidEvent = this.time.addEvent({ delay: 3000, callback: ()=>{if(this.mode!=='bossrush')this.spawnAsteroid();}, loop: true });
 
         this.physics.add.overlap(this.bullets, this.enemies, this.hitBulletEnemy, null, this);
         this.physics.add.overlap(this.bullets, this.asteroids, this.hitBulletAsteroid, null, this);
@@ -271,20 +276,20 @@ export default class GameScene extends Phaser.Scene {
             { key: 'enemy_fighter', speedMult: 1.2, score: 20, anim: 'fighter', hp: 2, energy:12 },
             { key: 'enemy_frigate', speedMult: 0.8, score: 30, anim: 'frigate', hp: 3, energy:18 }
         ];
-        const type = index===null?Phaser.Utils.Array.GetRandom(types):types[index%types.length];
-        const enemy = this.enemies.create(x??Phaser.Math.Between(50, this.width - 50), -50-offset, type.key);
-        enemy.setData('type', type).setData('hp', type.hp).setData('nextFire',this.flightTime*1000+700+Math.random()*650).setData('phase',Math.random()*6.28);
+        const type = index===null?types[Math.floor(this.random()*types.length)]:types[index%types.length];
+        const enemy = this.enemies.create(x??Math.floor(50+this.random()*(this.width-100)), -50-offset, type.key);
+        enemy.setData('type', type).setData('hp', type.hp).setData('nextFire',this.flightTime*1000+700+this.random()*650).setData('phase',this.random()*6.28);
         this.setHitbox(enemy, 0.7);
         enemy.setVelocityY(this.enemySpeed * type.speedMult);
     }
 
     spawnAsteroid(x=null) {
         if (this.paused || this.isGameOver || this.asteroids.isFull()) return;
-        const asteroid = this.asteroids.create(x??Phaser.Math.Between(50, this.width - 50), -50, 'asteroid');
+        const asteroid = this.asteroids.create(x??Math.floor(50+this.random()*(this.width-100)), -50, 'asteroid');
         asteroid.setData('hp', 3);
         this.setHitbox(asteroid, 0.75);
         asteroid.setVelocityY(this.enemySpeed * 0.5);
-        asteroid.setAngularVelocity(Phaser.Math.Between(-100, 100));
+        asteroid.setAngularVelocity(Math.floor(-100+this.random()*201));
     }
 
     fireBullet(time) {
@@ -310,7 +315,7 @@ export default class GameScene extends Phaser.Scene {
         const hp=enemy.getData('hp')-damage;enemy.setData('hp',hp);
         if(hp>0){this.flashHit(enemy);return;}
         const type=enemy.getData('type'),{x,y}=enemy;enemy.destroy();
-        if(type.boss){this.boss=null;this.bossDefeated=true;this.bossHUD.clear();this.bossText.setText('');}
+        if(type.boss){this.bossesKilled++;this.boss=null;this.bossDefeated=true;this.bossHUD.clear();this.bossText.setText('');}
         this.createExplosion(x,y,type.anim);
         this.kills++;this.killText.setText('HOSTILES '+this.kills);
         this.addScore(type.score);this.energy=charge(this.energy,type.energy);this.refreshCombatHUD();
@@ -336,7 +341,7 @@ export default class GameScene extends Phaser.Scene {
             else e.setVelocityX(Math.sin(time/900+e.getData('phase'))*35);
             if(e.y>105&&e.y<this.height-100&&time>=e.getData('nextFire')){
                 const delay=type.anim==='frigate'?1900:type.anim==='fighter'?1550:2400;
-                e.setData('nextFire',time+delay+Math.random()*500);
+                e.setData('nextFire',time+delay+this.random()*500);
                 const base=type.anim==='scout'?Math.PI/2:Math.atan2(this.player.y-e.y,this.player.x-e.x);
                 const angles=type.anim==='frigate'?[-0.22,0,0.22]:[0];
                 for(const spread of angles){
@@ -416,6 +421,8 @@ export default class GameScene extends Phaser.Scene {
     }
     updateMission(){
         const t=this.flightTime,m=this.mission;
+        if(this.mode==='endless'){this.updateEndless(t);return;}
+        if(this.mode==='bossrush'){this.updateBossRush(t);return;}
         if(t>=this.bannerUntil)this.banner.setVisible(false);
         if(this.missionState==='wave'){
             const wave=m.waves[this.waveIndex],left=Math.max(0,Math.ceil(wave.duration-(t-this.stateStart)));
@@ -428,7 +435,7 @@ export default class GameScene extends Phaser.Scene {
                 return;
             }
             if(t>=this.nextFormation){
-                const positions=formationPositions(wave.formation,this.width);
+                const positions=formationPositions(wave.formation,this.width,this.random);
                 positions.forEach((x,i)=>this.spawnEnemy(x,(this.waveIndex+i)%3,wave.formation==='wedge'?(i===1?0:36):0));
                 this.nextFormation=t+wave.interval*1.7;
             }
@@ -441,6 +448,34 @@ export default class GameScene extends Phaser.Scene {
             }
         }
         this.updateHazard(t);
+    }
+    updateEndless(t){
+        if(t>=this.bannerUntil)this.banner.setVisible(false);
+        const wave=endlessWave(t);
+        if(wave!==this.modeWave){
+            this.modeWave=wave;this.enemySpeed=endlessSpeed(wave);
+            this.showBanner('SURVIVAL WAVE '+wave,1.5);
+        }
+        this.objectiveText.setText('ENDLESS WAVE '+wave+' / NEXT IN '+Math.max(1,Math.ceil(wave*20-t))+'s');
+        if(t>=this.nextFormation){
+            const formation=endlessFormation(wave);
+            const positions=formationPositions(formation,this.width,this.random);
+            positions.forEach((x,i)=>this.spawnEnemy(x,(wave+i)%3,formation==='wedge'?(i===1?0:36):0));
+            this.nextFormation=t+endlessInterval(wave);
+        }
+        this.updateHazard(t);
+    }
+    updateBossRush(t){
+        if(t>=this.bannerUntil)this.banner.setVisible(false);
+        this.objectiveText.setText('BOSS RUSH / '+(this.rushIndex+1)+' OF '+rushOrder.length);
+        if(!this.bossDefeated)return;
+        this.bossDefeated=false;this.clearField();
+        if(this.rushIndex+1>=rushOrder.length){this.finishMission(true);return;}
+        this.rushIndex++;
+        this.mission=getMission({name:rushOrder[this.rushIndex]});
+        this.shield=Math.min(this.ship.shield,this.shield+1);
+        this.energy=charge(this.energy,20);this.refreshCombatHUD();
+        this.spawnBoss(false);
     }
     spawnBoss(mini){
         const m=this.mission,b=mini?{name:'VOID SENTINEL',hp:30,color:0xffbb79,pattern:'fan'}:m.boss;
@@ -501,7 +536,7 @@ export default class GameScene extends Phaser.Scene {
     }
 
     finalizeRun(victory=false){
-        const report={score:this.score,stage:this.stage,shipId:this.ship.id,weaponId:this.weaponId,kills:this.kills,elapsed:Math.floor(this.flightTime),pulses:this.pulses,victory,runUpgrades:this.runUpgradeCount};
+        const report={score:this.score,mode:this.mode,day:this.stage.day,wave:this.mode==='endless'?this.modeWave:this.mode==='bossrush'?0:this.waveIndex+1,bosses:this.bossesKilled,stage:this.stage,shipId:this.ship.id,weaponId:this.weaponId,kills:this.kills,elapsed:Math.floor(this.flightTime),pulses:this.pulses,victory,runUpgrades:this.runUpgradeCount};
         if(!this.runRecorded){
             this.runRecorded=true;
             const profile=loadProfile();
@@ -519,7 +554,7 @@ export default class GameScene extends Phaser.Scene {
         const title=label(this,400,111,'VOID MUTATION',34,'#c7aaff',{fontStyle:'bold'}).setOrigin(0.5).setDepth(51);
         const note=label(this,400,157,'Choose one temporary upgrade. Flight resumes immediately.',17,palette.muted).setOrigin(0.5).setDepth(51);
         this.draftUI=[shade,title,note];
-        draftChoices().forEach((u,i)=>{
+        draftChoices(this.random).forEach((u,i)=>{
             const y=230+i*88;
             const bg=this.add.rectangle(400,y,610,72,0x172139).setStrokeStyle(1,palette.purple).setDepth(51).setInteractive({useHandCursor:true});
             const t=label(this,125,y-24,u.name.toUpperCase(),20,palette.text,{fontStyle:'bold'}).setDepth(52);
