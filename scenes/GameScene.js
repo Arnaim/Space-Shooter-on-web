@@ -1,3 +1,4 @@
+import {getMission,phaseFor,formationPositions,bossAngles,makeBossTextures} from './campaign.js';
 import {loadProfile,saveProfile,availableWeapons,applyPermanent,recordRun,draftChoices,applyRunUpgrade} from './progression.js';
 import { getShip, weapons, charge, fireDelay, pulseCost, pulseRadius, shieldRecharge, absorbDamage, makeCombatTextures } from './combatRules.js';
 import { palette, label, panel, playCue, hex } from './rebirthTheme.js';
@@ -63,10 +64,11 @@ export default class GameScene extends Phaser.Scene {
         this.flightTime = 0;
         this.trailTimer = 0;
         this.fx = [];
+        this.mission=getMission(this.stage);this.waveIndex=0;this.missionState='wave';this.stateStart=0;this.nextFormation=1;this.nextHazard=7;this.hazard=null;this.boss=null;this.bossDefeated=false;
     }
 
     create() {
-        makeCombatTextures(this);
+        makeCombatTextures(this);makeBossTextures(this);
         this.width = this.scale.width;
         this.height = this.scale.height;
         this.bgVoid = this.add.tileSprite(0, 0, this.width, this.height, 'bg_void').setOrigin(0);
@@ -98,6 +100,11 @@ export default class GameScene extends Phaser.Scene {
         this.bullets = this.physics.add.group({ maxSize: 120 });
         this.hostileBullets=this.physics.add.group({maxSize:140});
         this.shieldGraphics=this.add.graphics().setDepth(12);
+        this.hazardGraphics=this.add.graphics().setDepth(3);
+        this.bossHUD=this.add.graphics().setDepth(23);
+        this.objectiveText=label(this,400,104,'',13,'#edf5ff',{backgroundColor:'#11192e',padding:{x:7,y:3}}).setOrigin(0.5,0).setDepth(24);
+        this.bossText=label(this,400,131,'',13,'#edf5ff').setOrigin(0.5,0).setDepth(24);
+        this.banner=label(this,400,300,'',21,'#edf5ff',{fontStyle:'bold',align:'center',backgroundColor:'#11192e',padding:{x:12,y:8}}).setOrigin(0.5).setDepth(25).setVisible(false);
 
         const textStyle = {fontFamily:'Arial',fontSize:'16px',color:'#edf5ff',backgroundColor:'#172139',padding:{x:12,y:10}};
         panel(this,12,10,776,88,this.accent).setDepth(20);
@@ -123,7 +130,8 @@ export default class GameScene extends Phaser.Scene {
         const settings = { Easy: [1500, 155], Medium: [1000, 200], Hard: [650, 250] };
         const [delay, speed] = settings[this.stage.difficulty] || settings.Medium;
         this.enemySpeed = speed;
-        this.spawnEvent = this.time.addEvent({ delay, callback: this.spawnEnemy, callbackScope: this, loop: true });
+        this.spawnEvent = null;
+        this.showBanner(this.mission.name+'\n'+this.mission.brief,3);
         this.asteroidEvent = this.time.addEvent({ delay: 3000, callback: this.spawnAsteroid, callbackScope: this, loop: true });
 
         this.physics.add.overlap(this.bullets, this.enemies, this.hitBulletEnemy, null, this);
@@ -184,7 +192,7 @@ export default class GameScene extends Phaser.Scene {
         this.paused = !this.paused;
         this.dragId = null;
         this.player.setVelocity(0);
-        this.spawnEvent.paused = this.paused;
+        if(this.spawnEvent)this.spawnEvent.paused = this.paused;
         this.asteroidEvent.paused = this.paused;
         this.pauseButton.setText(this.paused ? '▶ RESUME' : 'II  PAUSE');
         if (this.paused) {
@@ -210,6 +218,8 @@ export default class GameScene extends Phaser.Scene {
         this.flightTime += dt;
         const combatTime=this.flightTime*1000;
         if(this.keys?.pulse && Phaser.Input.Keyboard.JustDown(this.keys.pulse))this.activatePulse();
+        this.updateMission();
+        if(this.isGameOver)return;
         this.updateCombat(combatTime,dt);
         const seconds=Math.floor(this.flightTime);
         this.timeText.setText(String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0'));
@@ -235,6 +245,7 @@ export default class GameScene extends Phaser.Scene {
             const limit=this.ship.speed*1.8;
             if(speed>limit){x*=limit/speed;y*=limit/speed;}
         }
+        if(this.hazard?.kind==='gravity'&&this.flightTime>=this.hazard.start+1&&this.flightTime<this.hazard.end){const dx=this.hazard.x-this.player.x;if(Math.abs(dx)<210)x+=dx*0.9;}
         // Keep the ship clear of the fixed HUD and touch action bar.
         y=Phaser.Math.Clamp(y,(120-this.player.y)/Math.max(dt,0.001),(this.height-62-this.player.y)/Math.max(dt,0.001));
         this.player.setVelocity(x, y);
@@ -252,23 +263,23 @@ export default class GameScene extends Phaser.Scene {
         }
     }
 
-    spawnEnemy() {
+    spawnEnemy(x=null, index=null, offset=0) {
         if (this.paused || this.isGameOver || this.enemies.isFull()) return;
         const types = [
             { key: 'enemy_scout', speedMult: 1, score: 10, anim: 'scout', hp: 1, energy:8 },
             { key: 'enemy_fighter', speedMult: 1.2, score: 20, anim: 'fighter', hp: 2, energy:12 },
             { key: 'enemy_frigate', speedMult: 0.8, score: 30, anim: 'frigate', hp: 3, energy:18 }
         ];
-        const type = Phaser.Utils.Array.GetRandom(types);
-        const enemy = this.enemies.create(Phaser.Math.Between(50, this.width - 50), -50, type.key);
+        const type = index===null?Phaser.Utils.Array.GetRandom(types):types[index%types.length];
+        const enemy = this.enemies.create(x??Phaser.Math.Between(50, this.width - 50), -50-offset, type.key);
         enemy.setData('type', type).setData('hp', type.hp).setData('nextFire',this.flightTime*1000+700+Math.random()*650).setData('phase',Math.random()*6.28);
         this.setHitbox(enemy, 0.7);
         enemy.setVelocityY(this.enemySpeed * type.speedMult);
     }
 
-    spawnAsteroid() {
+    spawnAsteroid(x=null) {
         if (this.paused || this.isGameOver || this.asteroids.isFull()) return;
-        const asteroid = this.asteroids.create(Phaser.Math.Between(50, this.width - 50), -50, 'asteroid');
+        const asteroid = this.asteroids.create(x??Phaser.Math.Between(50, this.width - 50), -50, 'asteroid');
         asteroid.setData('hp', 3);
         this.setHitbox(asteroid, 0.75);
         asteroid.setVelocityY(this.enemySpeed * 0.5);
@@ -298,6 +309,7 @@ export default class GameScene extends Phaser.Scene {
         const hp=enemy.getData('hp')-damage;enemy.setData('hp',hp);
         if(hp>0){this.flashHit(enemy);return;}
         const type=enemy.getData('type'),{x,y}=enemy;enemy.destroy();
+        if(type.boss){this.boss=null;this.bossDefeated=true;this.bossHUD.clear();this.bossText.setText('');}
         this.createExplosion(x,y,type.anim);
         this.kills++;this.killText.setText('HOSTILES '+this.kills);
         this.addScore(type.score);this.energy=charge(this.energy,type.energy);this.refreshCombatHUD();
@@ -317,6 +329,7 @@ export default class GameScene extends Phaser.Scene {
         for(const e of this.enemies.getChildren()){
             if(!e.active)continue;
             const type=e.getData('type');
+            if(type.boss){this.updateBoss(e,time);continue;}
             if(type.anim==='scout')e.setVelocityX(Math.sin(time/420+e.getData('phase'))*85);
             else if(type.anim==='fighter')e.setVelocityX(Phaser.Math.Clamp((this.player.x-e.x)*0.9,-115,115));
             else e.setVelocityX(Math.sin(time/900+e.getData('phase'))*35);
@@ -379,7 +392,7 @@ export default class GameScene extends Phaser.Scene {
     hitEnemy(player,enemy){
         if(this.isGameOver||!enemy.active||this.flightTime*1000<this.invulnerableUntil)return;
         const {x,y}=enemy,type=enemy.getData('type');
-        enemy.destroy();this.createExplosion(x,y,type?.anim||'scout');this.takeDamage();
+        if(!type?.boss){enemy.destroy();this.createExplosion(x,y,type?.anim||'scout');}this.takeDamage();
     }
     takeDamage(){
         const now=this.flightTime*1000;
@@ -389,14 +402,101 @@ export default class GameScene extends Phaser.Scene {
         this.rechargeAt=now+this.rechargeDelay;this.invulnerableUntil=now+900;
         this.refreshCombatHUD();playCue(this,'hit');
         this.cameras.main.shake(120,0.003);
-        if(this.lives<=0){
-            this.isGameOver=true;this.dragId=null;this.physics.pause();
-            this.spawnEvent.remove();this.asteroidEvent.remove();this.music?.stop();
-            this.pauseButton.disableInteractive();this.pulseButton.disableInteractive();
-            const report=this.finalizeRun();
-            this.time.delayedCall(700,()=>this.scene.start('GameOverScene',report));
-        }
+        if(this.lives<=0)this.finishMission(false);
         return true;
+    }
+
+    showBanner(text,seconds=2){
+        this.banner.setText(text).setVisible(true);this.bannerUntil=this.flightTime+seconds;
+    }
+    clearField(){
+        for(const group of [this.enemies,this.asteroids,this.bullets,this.hostileBullets])for(const e of group.getChildren().slice())e.destroy();
+        this.boss=null;this.hazard=null;this.hazardGraphics.clear();
+    }
+    updateMission(){
+        const t=this.flightTime,m=this.mission;
+        if(t>=this.bannerUntil)this.banner.setVisible(false);
+        if(this.missionState==='wave'){
+            const wave=m.waves[this.waveIndex],left=Math.max(0,Math.ceil(wave.duration-(t-this.stateStart)));
+            this.objectiveText.setText('WAVE '+(this.waveIndex+1)+'/3  /  '+left+'s  /  '+m.hazard);
+            if(t-this.stateStart>=wave.duration){
+                this.clearField();
+                if(this.waveIndex===1){this.missionState='mini';this.spawnBoss(true);}
+                else if(this.waveIndex===2){this.missionState='boss';this.spawnBoss(false);}
+                else{this.waveIndex++;this.stateStart=t;this.nextFormation=t+1;this.nextHazard=t+5;this.showBanner('WAVE '+(this.waveIndex+1));}
+                return;
+            }
+            if(t>=this.nextFormation){
+                const positions=formationPositions(wave.formation,this.width);
+                positions.forEach((x,i)=>this.spawnEnemy(x,(this.waveIndex+i)%3,wave.formation==='wedge'?(i===1?0:36):0));
+                this.nextFormation=t+wave.interval*1.7;
+            }
+        }else{
+            this.objectiveText.setText(this.missionState==='mini'?'MINIBOSS / INTERCEPT THE GUARD':'FINAL ENCOUNTER / DESTROY THE FLAGSHIP');
+            if(this.bossDefeated){
+                this.bossDefeated=false;this.clearField();
+                if(this.missionState==='boss'){this.finishMission(true);return;}
+                this.waveIndex=2;this.missionState='wave';this.stateStart=t;this.nextFormation=t+1;this.nextHazard=t+5;this.showBanner('GUARD DESTROYED / WAVE 3');return;
+            }
+        }
+        this.updateHazard(t);
+    }
+    spawnBoss(mini){
+        const m=this.mission,b=mini?{name:'VOID SENTINEL',hp:30,color:0xffbb79,pattern:'fan'}:m.boss;
+        const type={boss:true,anim:'frigate',score:mini?100:300,energy:mini?25:50,hp:b.hp,pattern:b.pattern,name:b.name,color:b.color,mini};
+        const e=this.enemies.create(this.width/2,205,'boss_'+(mini?'mini':m.id)).setDepth(6);
+        e.setData('type',type).setData('hp',b.hp).setData('nextFire',this.flightTime*1000+1500).setData('tick',0);
+        this.setHitbox(e,0.83);e.setVelocity(0,0);this.boss=e;this.bossDefeated=false;this.nextHazard=this.flightTime+5;
+        this.showBanner((mini?'MINIBOSS':'WARNING')+' / '+b.name);
+    }
+    updateBoss(e,time){
+        const type=e.getData('type'),hp=e.getData('hp'),phase=phaseFor(hp,type.hp);
+        const target=this.width/2+Math.sin(time/(type.mini?1200:1700))*235;
+        e.setVelocityX(Phaser.Math.Clamp((target-e.x)*2,-180,180));e.setVelocityY(0);
+        this.bossHUD.clear().fillStyle(0x26324d).fillRect(200,152,400,8).fillStyle(type.color).fillRect(200,152,400*Math.max(0,hp/type.hp),8);
+        this.bossText.setText(type.name+' / PHASE '+phase+' / '+Math.max(0,hp)+' HP');
+        if(time>=e.getData('nextFire')){
+            const tick=e.getData('tick')+1;e.setData('tick',tick);
+            e.setData('nextFire',time+(type.mini?1250:1600)-phase*180);
+            const aim=Math.atan2(this.player.y-e.y,this.player.x-e.x);
+            for(const a of bossAngles(type.pattern,phase,tick,aim)){
+                if(this.hostileBullets.isFull())break;
+                const shot=this.hostileBullets.create(e.x,e.y+20,'hostile_shot').setDepth(7);
+                this.setHitbox(shot,0.7);shot.setVelocity(Math.cos(a)*(185+phase*25),Math.sin(a)*(185+phase*25));
+            }
+        }
+    }
+    updateHazard(t){
+        const g=this.hazardGraphics;g.clear();
+        if(t>=this.nextHazard&&!this.hazard){
+            this.nextHazard=t+9;
+            if(this.mission.id==='nebula'){
+                for(let i=0;i<3;i++)this.spawnAsteroid(110+i*290);
+                this.showBanner('DEBRIS SHOWER',1);
+            }else{
+                const kind=this.mission.id==='core'?'gravity':'ion';
+                this.hazard={kind,x:Phaser.Math.Clamp(this.player.x,90,this.width-90),start:t,end:t+(kind==='gravity'?3.4:2),fired:false};
+            }
+        }
+        const h=this.hazard;if(!h)return;
+        if(t>=h.end){this.hazard=null;return;}
+        const active=t>=h.start+1;
+        if(h.kind==='gravity'){
+            g.fillStyle(0xa98aff,active?0.18:0.07).fillRect(h.x-115,165,230,395);
+            g.lineStyle(2,0xa98aff,0.7).strokeRect(h.x-115,165,230,395);
+        }else{
+            g.fillStyle(0xff627f,active?0.4:0.08).fillRect(h.x-45,165,90,395);
+            g.lineStyle(2,0xff627f,0.9).strokeRect(h.x-45,165,90,395);
+            if(active&&!h.fired){h.fired=true;if(Math.abs(this.player.x-h.x)<52&&this.player.y>=165)this.takeDamage();}
+        }
+    }
+    finishMission(victory){
+        if(this.isGameOver)return;
+        this.isGameOver=true;this.dragId=null;this.physics.pause();
+        this.spawnEvent?.remove();this.asteroidEvent.remove();this.music?.stop();
+        this.pauseButton.disableInteractive();this.pulseButton.disableInteractive();
+        const report=this.finalizeRun(victory);
+        this.time.delayedCall(700,()=>this.scene.start('GameOverScene',report));
     }
 
     finalizeRun(victory=false){
