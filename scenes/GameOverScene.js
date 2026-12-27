@@ -1,3 +1,4 @@
+import { getShip } from './combatRules.js';
 import { backdrop, button, label, palette, panel } from './rebirthTheme.js';
 export default class GameOverScene extends Phaser.Scene {
     constructor(){super('GameOverScene');}
@@ -5,7 +6,7 @@ export default class GameOverScene extends Phaser.Scene {
         this.finalScore=data.score||0;
         this.stage=data.stage||{name:'Void Core',difficulty:'Medium'};
         this.leaving=false; this.shipId=data.shipId;
-        this.elapsed=data.elapsed||0; this.kills=data.kills||0;
+        this.elapsed=data.elapsed||0; this.kills=data.kills||0; this.pulses=data.pulses||0;
     }
     create(){
         this.scroll=backdrop(this,palette.danger);
@@ -13,6 +14,7 @@ export default class GameOverScene extends Phaser.Scene {
         label(this,400,83,'FLIGHT REPORT / SIGNAL LOST',14,'#ff789c').setOrigin(0.5);
         label(this,400,133,'MISSION FAILED',42,palette.text,{fontStyle:'bold'}).setOrigin(0.5);
         label(this,400,190,this.stage.name+'  /  '+this.stage.difficulty,18,palette.muted).setOrigin(0.5);
+        label(this,400,213,getShip(this.shipId).name+' / PULSES '+this.pulses,12,palette.muted).setOrigin(0.5);
         label(this,400,235,'FINAL SCORE',13,'#70f4ff').setOrigin(0.5);
         label(this,400,279,String(this.finalScore).padStart(6,'0'),52,palette.text,{fontStyle:'bold'}).setOrigin(0.5);
         label(this,400,333,'HOSTILES: '+this.kills+'    /    FLIGHT: '+Math.floor(this.elapsed/60)+':'+String(this.elapsed%60).padStart(2,'0'),16,palette.muted).setOrigin(0.5);
