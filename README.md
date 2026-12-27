@@ -1,6 +1,12 @@
 # VOID SHOOTER — Rebirth
 
-A Phaser 3 arcade space shooter. The Rebirth development branch is being upgraded in milestones; Milestone 1 focuses on reliable controls, combat and scene lifecycle. Milestone 2 adds the Rebirth visual identity, animated menus, sector cards, combat HUD, particles and synthesized effects. Milestone 3 adds selectable ships, distinct weapons, enemy projectiles, rechargeable shields and Void Energy.
+A Phaser 3 arcade space shooter with four game modes, three ships, boss encounters, Void Energy and local pilot progression. Rebirth 2.0 is prepared for GitHub Pages.
+
+## Play on the web
+
+https://arnaim.github.io/Space-Shooter-on-web/
+
+The game supports mouse, keyboard and touch. On a phone, landscape orientation is recommended; use the fullscreen button when supported. Hold and drag to steer and fire, and tap Void Pulse when charged. Progress is saved per browser, not synchronized across devices. The game needs internet access to load Phaser and the site assets.
 
 ## Run locally
 
