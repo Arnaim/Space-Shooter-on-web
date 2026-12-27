@@ -1,3 +1,4 @@
+import { palette, label, panel, playCue, hex } from './rebirthTheme.js';
 export default class GameScene extends Phaser.Scene {
     constructor() {
         super('GameScene');
@@ -45,6 +46,10 @@ export default class GameScene extends Phaser.Scene {
         this.invulnerableUntil = 0;
         this.lives = 3;
         this.score = 0;
+        this.kills = 0;
+        this.flightTime = 0;
+        this.trailTimer = 0;
+        this.fx = [];
     }
 
     create() {
@@ -52,6 +57,14 @@ export default class GameScene extends Phaser.Scene {
         this.height = this.scale.height;
         this.bgVoid = this.add.tileSprite(0, 0, this.width, this.height, 'bg_void').setOrigin(0);
         this.bgStars = this.add.tileSprite(0, 0, this.width, this.height, 'bg_stars').setOrigin(0);
+        this.accent = this.stage.color || ({Easy:palette.cyan,Medium:palette.purple,Hard:palette.danger}[this.stage.difficulty]) || palette.purple;
+        this.bgVoid.setTint(this.accent);
+        this.bgStars.setAlpha(0.8);
+        const haze = this.add.graphics();
+        for(let i=9;i>0;i--) haze.fillStyle(this.accent,0.017).fillCircle(this.width*0.72,this.height*0.42,i*32);
+        this.dust = Array.from({length:45},(_,i)=>({x:(i*109.7)%this.width,y:(i*71.3)%this.height,speed:25+i%30,size:i%8===0?2:1}));
+        this.dustGraphics=this.add.graphics().setDepth(1);
+        this.fxGraphics=this.add.graphics().setDepth(8);
         const animate = (key, texture, rate, repeat = 0) => {
             if (!this.anims.exists(key) && this.textures.exists(texture)) {
                 this.anims.create({ key, frames: this.anims.generateFrameNumbers(texture), frameRate: rate, repeat });
@@ -70,11 +83,18 @@ export default class GameScene extends Phaser.Scene {
         this.asteroids = this.physics.add.group({ maxSize: 24 });
         this.bullets = this.physics.add.group({ maxSize: 96 });
 
-        const textStyle = { fontSize: '22px', color: '#ffffff', backgroundColor: '#08101c', padding: { x: 8, y: 4 } };
-        this.livesText = this.add.text(this.width - 16, 12, 'Hull: 3 / 3', textStyle).setOrigin(1, 0).setDepth(20);
-        this.scoreText = this.add.text(16, 12, 'Score: 0', textStyle).setDepth(20);
-        this.add.text(16, 49, this.stage.name, { fontSize: '16px', color: '#9ddfff' }).setDepth(20);
-        this.add.text(16, this.height - 22, 'WASD / arrows • Hold SPACE • Drag to move + fire', { fontSize: '13px', color: '#a9b8cf' }).setDepth(20);
+        const textStyle = { fontFamily: 'Arial', fontSize: '17px', color: '#edf5ff', backgroundColor: '#172139', padding: { x: 12, y: 9 } };
+        panel(this,12,10,776,68,this.accent).setDepth(20);
+        label(this,27,18,'SECTOR / '+this.stage.name.toUpperCase(),13,hex(this.accent)).setDepth(21);
+        this.scoreText=label(this,27,37,'000000',26,palette.text,{fontStyle:'bold'}).setDepth(21);
+        label(this,267,19,'HULL INTEGRITY',12,palette.muted).setDepth(21);
+        this.livesText=label(this,267,42,'3 / 3',15,palette.text).setDepth(21);
+        this.hullBars=Array.from({length:3},(_,i)=>this.add.rectangle(331+i*34,51,28,10,palette.cyan).setDepth(21));
+        label(this,484,19,'FLIGHT TIME',12,palette.muted).setDepth(21);
+        this.timeText=label(this,484,40,'00:00',22,palette.text).setDepth(21);
+        this.add.rectangle(400,585,800,30,palette.bg,0.83).setDepth(20);
+        label(this,16,577,'WASD / ARROWS • HOLD SPACE • DRAG TO STEER + FIRE',13,palette.muted).setDepth(21);
+        this.killText=label(this,784,577,'HOSTILES 0',13,'#70f4ff').setOrigin(1,0).setDepth(21);
         const settings = { Easy: [1500, 155], Medium: [1000, 200], Hard: [650, 250] };
         const [delay, speed] = settings[this.stage.difficulty] || settings.Medium;
         this.enemySpeed = speed;
@@ -89,7 +109,7 @@ export default class GameScene extends Phaser.Scene {
         const keyboard = this.input.keyboard;
         this.keys = keyboard?.addKeys({ up: 'W', down: 'S', left: 'A', right: 'D', fire: 'SPACE', pause: 'ESC' });
         this.cursors = keyboard?.createCursorKeys();
-        this.pauseButton = this.add.text(this.width - 16, 52, 'II  PAUSE', textStyle).setOrigin(1, 0).setDepth(30).setInteractive({ useHandCursor: true });
+        this.pauseButton = this.add.text(this.width - 25, 25, 'II  PAUSE', textStyle).setOrigin(1, 0).setDepth(30).setInteractive({ useHandCursor: true });
         this.pauseButton.on('pointerdown', (pointer, x, y, event) => { event.stopPropagation(); this.togglePause(); });
         this.input.on('pointerdown', this.startDrag, this);
         this.input.on('pointermove', this.moveDrag, this);
@@ -102,6 +122,7 @@ export default class GameScene extends Phaser.Scene {
             this.music.play();
         }
         this.events.once('shutdown', this.cleanup, this);
+        this.cameras.main.fadeIn(300,8,11,25);
     }
 
     setHitbox(sprite, ratio) {
@@ -159,6 +180,14 @@ export default class GameScene extends Phaser.Scene {
         const dt = Math.min(delta, 50) / 1000;
         this.bgVoid.tilePositionY -= 30 * dt;
         this.bgStars.tilePositionY -= 120 * dt;
+        this.flightTime += dt;
+        const seconds=Math.floor(this.flightTime);
+        this.timeText.setText(String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0'));
+        this.dustGraphics.clear();
+        for(const s of this.dust){s.y=(s.y+s.speed*dt)%this.height;this.dustGraphics.fillStyle(this.accent,0.46).fillRect(s.x,s.y,s.size,s.size);}
+        this.trailTimer+=dt;
+        if(this.trailTimer>=0.035){this.trailTimer=0;this.emitFX(this.player.x,this.player.y+26,2,this.accent, true);}
+        this.updateFX(dt);
 
         const down = (key, cursor) => Boolean(this.keys?.[key]?.isDown || this.cursors?.[cursor]?.isDown);
         let x = Number(down('right', 'right')) - Number(down('left', 'left'));
@@ -219,6 +248,8 @@ export default class GameScene extends Phaser.Scene {
         const bullet = this.bullets.create(this.player.x, this.player.y - 30, 'bullet');
         this.setHitbox(bullet, 0.8);
         bullet.setVelocityY(-580);
+        this.emitFX(this.player.x,this.player.y-30,2,palette.cyan);
+        playCue(this,'shot');
     }
 
     hitBulletEnemy(bullet, enemy) {
@@ -231,6 +262,8 @@ export default class GameScene extends Phaser.Scene {
         const { x, y } = enemy;
         enemy.destroy();
         this.createExplosion(x, y, type.anim);
+        this.kills++;
+        this.killText.setText('HOSTILES '+this.kills);
         this.addScore(type.score);
     }
 
@@ -248,12 +281,13 @@ export default class GameScene extends Phaser.Scene {
 
     flashHit(obj) {
         obj.setTint(0xffb8a0);
+        this.emitFX(obj.x,obj.y,4,0xffb8a0);
         this.time.delayedCall(80, () => { if (obj.active) obj.clearTint(); });
     }
 
     addScore(points) {
         this.score += points;
-        this.scoreText.setText('Score: ' + this.score);
+        this.scoreText.setText(String(this.score).padStart(6,'0'));
     }
 
     hitEnemy(player, enemy) {
@@ -263,7 +297,9 @@ export default class GameScene extends Phaser.Scene {
         enemy.destroy();
         this.createExplosion(x, y, type?.anim || 'scout');
         this.lives--;
-        this.livesText.setText('Hull: ' + this.lives + ' / 3');
+        this.livesText.setText(this.lives+' / 3');
+        this.hullBars.forEach((b,i)=>b.setFillStyle(i<this.lives?(this.lives===1?palette.danger:palette.cyan):0x36415a));
+        playCue(this,'hit');
         player.setTexture(this.lives === 2 ? 'player_slight' : this.lives === 1 ? 'player_damaged' : 'player_very');
         this.setHitbox(player, 0.62);
         this.invulnerableUntil = this.time.now + 1100;
@@ -276,16 +312,34 @@ export default class GameScene extends Phaser.Scene {
             this.asteroidEvent.remove();
             this.music?.stop();
             this.pauseButton.disableInteractive();
-            this.time.delayedCall(700, () => this.scene.start('GameOverScene', { score: this.score, stage: this.stage }));
+            this.time.delayedCall(700, () => this.scene.start('GameOverScene', { score: this.score, stage: this.stage, kills: this.kills, elapsed: Math.floor(this.flightTime) }));
         }
     }
 
     createExplosion(x, y, animType) {
+        this.emitFX(x,y,18,0xffaa77);
+        playCue(this,'explode');
         const key = 'explode_' + animType;
         if (!this.anims.exists(key)) return;
         const explosion = this.add.sprite(x, y, key).setDepth(11);
         explosion.once('animationcomplete', () => explosion.destroy());
         explosion.play(key);
+    }
+
+    emitFX(x,y,count,color,trail=false){
+        for(let i=0;i<count && this.fx.length<220;i++){
+            const angle=Math.random()*Math.PI*2,speed=20+Math.random()*125;
+            this.fx.push({x,y,vx:trail?(Math.random()-0.5)*35:Math.cos(angle)*speed,vy:trail?50+Math.random()*50:Math.sin(angle)*speed,color,life:trail?0.26:0.42,max:trail?0.26:0.42,size:trail?3:2+Math.random()*3});
+        }
+    }
+    updateFX(dt){
+        this.fxGraphics.clear();
+        for(let i=this.fx.length-1;i>=0;i--){
+            const p=this.fx[i];p.life-=dt;
+            if(p.life<=0){this.fx.splice(i,1);continue;}
+            p.x+=p.vx*dt;p.y+=p.vy*dt;
+            this.fxGraphics.fillStyle(p.color,p.life/p.max).fillRect(p.x,p.y,p.size,p.size);
+        }
     }
 
     cleanup() {
