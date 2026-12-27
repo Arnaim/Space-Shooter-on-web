@@ -32,6 +32,16 @@ From the repository root, run `python3 -m http.server 8000` and open http://loca
 - Asteroids can be destroyed with three hits.
 - Sector difficulty changes enemy speed and spawn rate.
 
+## Pilot progression (Milestone 5)
+
+- Local browser saves store credits, XP, pilot level, purchased upgrades, weapon licenses, achievements and lifetime statistics. No account required. If browser storage is unavailable, progression is session-only.
+- Completed runs award credits (score / 10 rounded down + kills) and XP (score / 5 rounded down + 2 per kill). Levels increase every 250 XP. Rewards are applied once per ended run.
+- Buy five ranks each of Ion thrusters, Shield capacitor, Weapon cycler and Void reservoir. Upgrade prices increase per rank. All ships remain available.
+- Weapon licenses allow any ship to equip a purchased weapon; native weapons are free. Cycle the weapon selector in the hangar to equip it.
+- Every 12 hostile kills, choose one of three randomly drawn temporary mutations. Flight pauses until a choice is made. These reset between runs.
+- Seven achievements and lifetime records are shown in Pilot Progression. Retry preserves ship and weapon selections.
+- Milestone 4 (campaign/bosses) is not implemented on this branch yet; the progression system currently rewards survival runs on defeat and supports future victory rewards.
+
 ## Manual browser smoke test
 
 1. Launch the game; verify sprites and music load without console errors.
@@ -42,6 +52,10 @@ From the repository root, run `python3 -m http.server 8000` and open http://loca
 6. Test each ship and its weapon, shield recovery, energy thresholds, Void Pulse and retry loadout retention. Resize the browser and test on a real phone in landscape and portrait orientations.
 7. Verify the logo, all three sector themes, hover/tap controls, hull bars, timer and hostile count, and the post-run report.
 8. Toggle audio off and on; check that music and synthesized effects respect the setting.
+
+9. Finish a run, check credits/XP and achievement rewards, buy an upgrade, reload the page, and confirm persistence.
+10. Purchase a weapon license, equip it on another ship, and verify the weapon and retry selection.
+11. Reach 12 hostile kills, select a mutation, and confirm flight resumes; verify temporary upgrades reset on retry.
 
 ## Credits
 
