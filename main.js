@@ -22,4 +22,12 @@ const config = {
     scene: [MenuScene, ModeSelectScene, StageSelectScene, LoadoutScene, PilotScene, GameScene, GameOverScene]
 };
 
-new Phaser.Game(config);
+const game = new Phaser.Game(config);
+game.events.once('ready', () => { const boot = document.getElementById('boot'); if(boot) boot.hidden = true; });
+const parent = document.getElementById('game');
+if (typeof ResizeObserver !== 'undefined') {
+    const observer = new ResizeObserver(() => { if(game.isBooted) game.scale.refresh(); });
+    observer.observe(parent);
+    game.events.once('destroy', () => observer.disconnect());
+}
+
