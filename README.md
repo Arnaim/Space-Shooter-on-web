@@ -32,6 +32,15 @@ From the repository root, run `python3 -m http.server 8000` and open http://loca
 - Asteroids can be destroyed with three hits.
 - Sector difficulty changes enemy speed and spawn rate.
 
+## Campaign (Milestone 4)
+
+- Three replayable story sectors: First Signal (Nebula Alpha), Into the Anomaly (Void Core), and Last Light (Nautolan Prime).
+- Each mission has three timed formation waves, a Void Sentinel miniboss after wave two, and a final flagship after wave three.
+- Final bosses have different projectile patterns and three health-dependent phases. Boss health and current objective appear on the HUD.
+- Sector hazards: debris showers, gravity currents and telegraphed ion strikes.
+- Defeat the flagship to win the mission, earn victory rewards (+100 CR and +75 XP in addition to normal rewards) and record the sector as cleared. All sectors remain accessible.
+- Original boss sprites are generated locally; existing art and music remain intact.
+
 ## Pilot progression (Milestone 5)
 
 - Local browser saves store credits, XP, pilot level, purchased upgrades, weapon licenses, achievements and lifetime statistics. No account required. If browser storage is unavailable, progression is session-only.
@@ -39,8 +48,8 @@ From the repository root, run `python3 -m http.server 8000` and open http://loca
 - Buy five ranks each of Ion thrusters, Shield capacitor, Weapon cycler and Void reservoir. Upgrade prices increase per rank. All ships remain available.
 - Weapon licenses allow any ship to equip a purchased weapon; native weapons are free. Cycle the weapon selector in the hangar to equip it.
 - Every 12 hostile kills, choose one of three randomly drawn temporary mutations. Flight pauses until a choice is made. These reset between runs.
-- Seven achievements and lifetime records are shown in Pilot Progression. Retry preserves ship and weapon selections.
-- Milestone 4 (campaign/bosses) is not implemented on this branch yet; the progression system currently rewards survival runs on defeat and supports future victory rewards.
+- Nine achievements and lifetime records are shown in Pilot Progression. Retry preserves ship and weapon selections.
+- Victory and sector clear records persist alongside the existing pilot save.
 
 ## Manual browser smoke test
 
@@ -57,9 +66,11 @@ From the repository root, run `python3 -m http.server 8000` and open http://loca
 10. Purchase a weapon license, equip it on another ship, and verify the weapon and retry selection.
 11. Reach 12 hostile kills, select a mutation, and confirm flight resumes; verify temporary upgrades reset on retry.
 
+12. Survive each wave, defeat the miniboss and flagship, check the three boss phases and hazard behavior, and confirm victory rewards and cleared-sector records.
+
 ## Credits
 
 - **Sprites & VFX:** [FoozleCC](https://foozlecc.itch.io/)
 - **Music:** [AlkaKrab](https://alkakrab.itch.io/)
 
-No third-party asset packs were added in Milestones 1–3. The Rebirth emblem, procedural UI art, ship and projectile sprites, particles and synthesized cues are authored for this project.
+No third-party asset packs were added in Milestones 1–5. The Rebirth emblem, procedural UI art, ship and projectile sprites, particles and synthesized cues are authored for this project.
