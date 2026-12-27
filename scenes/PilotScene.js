@@ -1,3 +1,4 @@
+import {modeIds,modeNames,utcDay} from './modes.js';
 import {backdrop,button,label,palette,panel} from './rebirthTheme.js';
 import {loadProfile,saveProfile,canPersist,pilotLevel,upgrades,licenses,achievements,upgradeCost,buyUpgrade,buyLicense} from './progression.js';
 export default class PilotScene extends Phaser.Scene {
@@ -10,7 +11,7 @@ export default class PilotScene extends Phaser.Scene {
   label(this,770,32,'LEVEL '+pilotLevel(p)+'  /  '+p.credits+' CR',19,'#70f4ff').setOrigin(1,0);
   label(this,30,91,'XP '+p.xp+'  /  Next level at '+pilotLevel(p)*250+' XP',14,palette.muted);
   const go=tab=>this.scene.restart({tab,stage:this.stage});
-  ['upgrades','weapons','records'].forEach((t,i)=>button(this,150+i*250,135,225,38,t.toUpperCase(),()=>go(t),palette.purple,t===this.tab));
+  ['upgrades','weapons','records','modes'].forEach((t,i)=>button(this,120+i*187,135,174,38,t.toUpperCase(),()=>go(t),palette.purple,t===this.tab));
   if(this.tab==='upgrades'){
    upgrades.forEach((u,i)=>{
     const y=168+i*80,rank=p.upgrades[u.id],cost=upgradeCost(u,rank);
@@ -31,6 +32,14 @@ export default class PilotScene extends Phaser.Scene {
      if(buyLicense(p,l.id)){saveProfile(p);go('weapons');}
     },palette.purple,!owned&&p.credits>=l.cost);
    });
+  }else if(this.tab==='modes'){
+   modeIds.forEach((id,i)=>{
+    const r=p.modes[id],y=166+i*70;panel(this,30,y,740,62,palette.purple);
+    label(this,46,y+8,modeNames[id].toUpperCase(),17,palette.text,{fontStyle:'bold'});
+    label(this,46,y+33,'RUNS '+r.runs+'   WINS '+r.wins+'   BEST '+r.best+'   KILLS '+r.kills,13,palette.muted);
+    label(this,754,y+25,id==='endless'?'BEST WAVE '+r.wave:id==='bossrush'?'BOSSES '+r.bosses+'/3':id==='daily'?'TODAY '+(p.daily[utcDay()]?.best||0):'CLEARED '+p.cleared.length+'/3',13,'#70f4ff').setOrigin(1,0);
+   });
+   label(this,32,456,'Mode records start with this update. Existing lifetime records are preserved.',13,palette.muted);
   }else{
    panel(this,30,166,740,83,palette.cyan);
    label(this,46,178,'RUNS '+p.runs+'   WINS '+p.wins+'   BEST '+p.best+'   HOSTILES '+p.kills,17,palette.text);
