@@ -28,14 +28,15 @@ export function normalize(raw={}){
  licenses:licenses.filter(l=>Array.isArray(raw.licenses)&&raw.licenses.includes(l.id)).map(l=>l.id),
  achievements:achievements.filter(a=>Array.isArray(raw.achievements)&&raw.achievements.includes(a.id)).map(a=>a.id)};
 }
-let memory=normalize(), storageOK=true;
+let memory=normalize(), storageOK=true, sessionOnly=false;
 export function loadProfile(){
- try{const raw=globalThis.localStorage.getItem(KEY);if(raw!==null)memory=normalize(JSON.parse(raw));storageOK=true;}catch{storageOK=false;}
+ if(sessionOnly)return normalize(memory);
+ try{const raw=globalThis.localStorage.getItem(KEY);if(raw!==null)memory=normalize(JSON.parse(raw));storageOK=true;}catch{storageOK=false;sessionOnly=true;}
  return normalize(memory);
 }
 export function saveProfile(profile){
  memory=normalize(profile);
- try{globalThis.localStorage.setItem(KEY,JSON.stringify(memory));storageOK=true;}catch{storageOK=false;}
+ try{globalThis.localStorage.setItem(KEY,JSON.stringify(memory));storageOK=true;sessionOnly=false;}catch{storageOK=false;sessionOnly=true;}
  return storageOK;
 }
 export const canPersist=()=>storageOK;
