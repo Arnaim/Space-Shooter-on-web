@@ -4,7 +4,7 @@ export default class GameOverScene extends Phaser.Scene {
     init(data={}){
         this.finalScore=data.score||0;
         this.stage=data.stage||{name:'Void Core',difficulty:'Medium'};
-        this.leaving=false;
+        this.leaving=false; this.shipId=data.shipId;
         this.elapsed=data.elapsed||0; this.kills=data.kills||0;
     }
     create(){
@@ -17,7 +17,7 @@ export default class GameOverScene extends Phaser.Scene {
         label(this,400,279,String(this.finalScore).padStart(6,'0'),52,palette.text,{fontStyle:'bold'}).setOrigin(0.5);
         label(this,400,333,'HOSTILES: '+this.kills+'    /    FLIGHT: '+Math.floor(this.elapsed/60)+':'+String(this.elapsed%60).padStart(2,'0'),16,palette.muted).setOrigin(0.5);
         const go=(scene,data)=>{if(this.leaving)return;this.leaving=true;this.scene.start(scene,data);};
-        button(this,400,392,420,52,'RETRY SECTOR',()=>go('GameScene',{stage:this.stage}),palette.cyan,true);
+        button(this,400,392,420,52,'RETRY SECTOR',()=>go('GameScene',{stage:this.stage,shipId:this.shipId}),palette.cyan,true);
         button(this,292,465,204,46,'SECTOR SELECT',()=>go('StageSelectScene'),palette.purple);
         button(this,508,465,204,46,'MAIN MENU',()=>go('MenuScene'),palette.purple);
         this.cameras.main.fadeIn(350,8,11,25);
