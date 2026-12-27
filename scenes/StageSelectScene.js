@@ -26,6 +26,6 @@ export default class StageSelectScene extends Phaser.Scene {
         button(this,112,540,164,44,'< MAIN MENU',()=>{if(!this.leaving){this.leaving=true;this.scene.start('MenuScene');}},palette.purple);
         this.cameras.main.fadeIn(250,8,11,25);
     }
-    deploy(sector){if(this.leaving)return;this.leaving=true;this.scene.start('GameScene',{stage:sector});}
+    deploy(sector){if(this.leaving)return;this.leaving=true;this.scene.start('LoadoutScene',{stage:sector});}
     update(time,delta){this.scroll?.(delta);}
 }
