@@ -12,8 +12,9 @@ export default class MenuScene extends Phaser.Scene {
         this.height = this.scale.height;
 
         // Play music
-        this.music = this.sound.add('menuMusic', { loop: true, volume: 0.5 });
-        this.music.play();
+        this.music = this.cache.audio.exists('menuMusic') ? this.sound.add('menuMusic', { loop: true, volume: 0.5 }) : null;
+        this.music?.play();
+        this.events.once('shutdown', () => { this.music?.destroy(); this.music = null; });
 
         this.add.text(this.width / 2, 200, 'VOID SHOOTER', {
             fontSize: '64px',
@@ -28,8 +29,8 @@ export default class MenuScene extends Phaser.Scene {
             fontFamily: 'Arial'
         }).setOrigin(0.5);
 
-        this.input.on('pointerdown', () => {
-            this.music.stop();
+        this.input.once('pointerdown', () => {
+            this.music?.stop();
             this.scene.start('StageSelectScene');
         });
     }
