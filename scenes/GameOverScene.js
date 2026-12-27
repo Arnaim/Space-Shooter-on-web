@@ -1,31 +1,26 @@
+import { backdrop, button, label, palette, panel } from './rebirthTheme.js';
 export default class GameOverScene extends Phaser.Scene {
-    constructor() { super('GameOverScene'); }
-
-    init(data = {}) {
-        this.finalScore = data.score || 0;
-        this.stage = data.stage || { name: 'Void Core', difficulty: 'Medium' };
-        this.leaving = false;
+    constructor(){super('GameOverScene');}
+    init(data={}){
+        this.finalScore=data.score||0;
+        this.stage=data.stage||{name:'Void Core',difficulty:'Medium'};
+        this.leaving=false;
+        this.elapsed=data.elapsed||0; this.kills=data.kills||0;
     }
-
-    create() {
-        const { width, height } = this.scale;
-        this.add.text(width / 2, 160, 'GAME OVER', {
-            fontSize: '56px', color: '#ff687c', fontFamily: 'Arial', fontWeight: 'bold'
-        }).setOrigin(0.5);
-        this.add.text(width / 2, 240, this.stage.name + '  •  ' + this.stage.difficulty, {
-            fontSize: '22px', color: '#9ddfff'
-        }).setOrigin(0.5);
-        this.add.text(width / 2, 300, 'Final Score: ' + this.finalScore, {
-            fontSize: '30px', color: '#ffffff'
-        }).setOrigin(0.5);
-        const button = (y, label, action) => {
-            const btn = this.add.text(width / 2, y, label, {
-                fontSize: '24px', color: '#e9f5ff', backgroundColor: '#172b40', padding: { x: 24, y: 12 }
-            }).setOrigin(0.5).setInteractive({ useHandCursor: true });
-            btn.on('pointerdown', () => { if (!this.leaving) { this.leaving = true; action(); } });
-        };
-        button(380, 'Retry sector', () => this.scene.start('GameScene', { stage: this.stage }));
-        button(445, 'Select sector', () => this.scene.start('StageSelectScene'));
-        button(510, 'Main menu', () => this.scene.start('MenuScene'));
+    create(){
+        this.scroll=backdrop(this,palette.danger);
+        panel(this,140,52,520,490,palette.danger);
+        label(this,400,83,'FLIGHT REPORT / SIGNAL LOST',14,'#ff789c').setOrigin(0.5);
+        label(this,400,133,'MISSION FAILED',42,palette.text,{fontStyle:'bold'}).setOrigin(0.5);
+        label(this,400,190,this.stage.name+'  /  '+this.stage.difficulty,18,palette.muted).setOrigin(0.5);
+        label(this,400,235,'FINAL SCORE',13,'#70f4ff').setOrigin(0.5);
+        label(this,400,279,String(this.finalScore).padStart(6,'0'),52,palette.text,{fontStyle:'bold'}).setOrigin(0.5);
+        label(this,400,333,'HOSTILES: '+this.kills+'    /    FLIGHT: '+Math.floor(this.elapsed/60)+':'+String(this.elapsed%60).padStart(2,'0'),16,palette.muted).setOrigin(0.5);
+        const go=(scene,data)=>{if(this.leaving)return;this.leaving=true;this.scene.start(scene,data);};
+        button(this,400,392,420,52,'RETRY SECTOR',()=>go('GameScene',{stage:this.stage}),palette.cyan,true);
+        button(this,292,465,204,46,'SECTOR SELECT',()=>go('StageSelectScene'),palette.purple);
+        button(this,508,465,204,46,'MAIN MENU',()=>go('MenuScene'),palette.purple);
+        this.cameras.main.fadeIn(350,8,11,25);
     }
+    update(time,delta){this.scroll?.(delta);}
 }
