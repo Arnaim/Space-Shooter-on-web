@@ -12,7 +12,7 @@ export default class MenuScene extends Phaser.Scene {
         this.scroll = backdrop(this);
         const { width:w, height:h } = this.scale;
         label(this, 32, 28, 'V O I D   /   F L I G H T   C O M M A N D', 13, '#70f4ff');
-        label(this, w-32, 28, 'REBIRTH • V2 DEV', 13, palette.muted).setOrigin(1,0);
+        label(this, w-32, 28, 'REBIRTH • V2.0', 13, palette.muted).setOrigin(1,0);
         const orbit = this.add.graphics();
         orbit.lineStyle(2, palette.purple, 0.28).strokeCircle(585, 260, 151);
         orbit.lineStyle(1, palette.cyan, 0.32).strokeCircle(585, 260, 118);
@@ -24,7 +24,7 @@ export default class MenuScene extends Phaser.Scene {
         label(this, 42, 225, 'SHOOTER', 62, '#edf5ff', {fontStyle:'bold'});
         label(this, 46, 305, 'R E B I R T H', 23, '#70f4ff', {fontStyle:'bold'});
         label(this, 46, 353, 'Beyond the last known star.', 19, palette.muted);
-        button(this, 190, 435, 288, 58, 'LAUNCH MISSION', () => this.launch(), palette.cyan, true);
+        button(this, 190, 435, 288, 58, 'PLAY GAME', () => this.launch(), palette.cyan, true);
         const mute = button(this, 190, 508, 288, 46, this.sound.mute ? 'AUDIO: OFF' : 'AUDIO: ON', () => {
             this.sound.setMute(!this.sound.mute);
             mute.t.setText(this.sound.mute ? 'AUDIO: OFF' : 'AUDIO: ON');
