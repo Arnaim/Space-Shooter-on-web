@@ -1,6 +1,6 @@
-# Void Shooter
+# VOID SHOOTER — Rebirth
 
-A Phaser 3 arcade space shooter. The Rebirth development branch is being upgraded in milestones; Milestone 1 focuses on reliable controls, combat and scene lifecycle.
+A Phaser 3 arcade space shooter. The Rebirth development branch is being upgraded in milestones; Milestone 1 focuses on reliable controls, combat and scene lifecycle. Milestone 2 adds the Rebirth visual identity, animated menus, sector cards, combat HUD, particles and synthesized effects.
 
 ## Run locally
 
@@ -13,6 +13,13 @@ From the repository root, run `python3 -m http.server 8000` and open http://loca
 - Mouse or touch: press and drag to steer and fire continuously.
 - Esc or the on-screen pause button: pause or resume. Losing window focus pauses the game.
 - Retry the same sector, choose another sector, or return to the menu after defeat.
+
+## Visual identity
+
+- Original vector emblem and browser favicon.
+- Cyan, purple and rose sector palettes, animated starfields and procedural planet illustrations.
+- In-flight hull meter, score, timer and hostile count; post-run flight report.
+- Engine trails, hit sparks, explosion particles and generated sound cues. The main menu audio toggle also mutes gameplay sounds.
 
 ## Combat
 
@@ -29,10 +36,12 @@ From the repository root, run `python3 -m http.server 8000` and open http://loca
 4. Take damage in quick succession; verify only one hull point is lost within the grace period.
 5. Lose a run, retry the same sector repeatedly, and confirm audio and difficulty reset correctly.
 6. Resize the browser and test on a real phone in landscape and portrait orientations.
+7. Verify the logo, all three sector themes, hover/tap controls, hull bars, timer and hostile count, and the post-run report.
+8. Toggle audio off and on; check that music and synthesized effects respect the setting.
 
 ## Credits
 
 - **Sprites & VFX:** [FoozleCC](https://foozlecc.itch.io/)
 - **Music:** [AlkaKrab](https://alkakrab.itch.io/)
 
-No third-party asset packs were added in Milestone 1.
+No third-party asset packs were added in Milestones 1 or 2. The Rebirth emblem, procedural UI art, particles and synthesized cues are authored for this project.
