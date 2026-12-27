@@ -27,7 +27,7 @@ export default class StageSelectScene extends Phaser.Scene {
             for(let j=0;j<3;j++)this.add.rectangle(x+22+j*26,y+253,18,5,j<=i?sector.color:0x35405d);
             button(this,x+120,y+281,208,40,'DEPLOY  >',()=>this.deploy(sector),sector.color,true);
         });
-        button(this,112,540,164,44,'< MAIN MENU',()=>{if(!this.leaving){this.leaving=true;this.scene.start('MenuScene');}},palette.purple);
+        button(this,112,540,164,44,'< MODES',()=>{if(!this.leaving){this.leaving=true;this.scene.start('ModeSelectScene');}},palette.purple);
         this.cameras.main.fadeIn(250,8,11,25);
     }
     deploy(sector){if(this.leaving)return;this.leaving=true;this.scene.start('LoadoutScene',{stage:sector});}
