@@ -1,3 +1,4 @@
+import { getShip, weapons, charge, fireDelay, pulseCost, pulseRadius, shieldRecharge, absorbDamage, makeCombatTextures } from './combatRules.js';
 import { palette, label, panel, playCue, hex } from './rebirthTheme.js';
 export default class GameScene extends Phaser.Scene {
     constructor() {
@@ -44,7 +45,14 @@ export default class GameScene extends Phaser.Scene {
         this.dragId = null;
         this.nextShot = 0;
         this.invulnerableUntil = 0;
-        this.lives = 3;
+        this.ship = getShip(data.shipId);
+        this.weapon = weapons[this.ship.weapon];
+        this.lives = this.ship.hull;
+        this.shield = this.ship.shield;
+        this.energy = 0;
+        this.rechargeAt = 0;
+        this.pulses = 0;
+        this.pulseVisual = 0;
         this.score = 0;
         this.kills = 0;
         this.flightTime = 0;
@@ -53,6 +61,7 @@ export default class GameScene extends Phaser.Scene {
     }
 
     create() {
+        makeCombatTextures(this);
         this.width = this.scale.width;
         this.height = this.scale.height;
         this.bgVoid = this.add.tileSprite(0, 0, this.width, this.height, 'bg_void').setOrigin(0);
@@ -74,27 +83,38 @@ export default class GameScene extends Phaser.Scene {
         animate('powering', 'engine_powering', 12, -1);
         for (const type of ['scout', 'fighter', 'frigate']) animate('explode_' + type, 'explode_' + type, 15);
 
-        this.player = this.physics.add.sprite(this.width / 2, this.height - 100, 'player_full').setDepth(10);
+        this.player = this.physics.add.sprite(this.width / 2, this.height - 100, 'ship_'+this.ship.id).setDepth(10);
         this.player.setCollideWorldBounds(true);
         this.setHitbox(this.player, 0.62);
         this.engine = this.add.sprite(this.player.x, this.player.y + 25, 'engine_idle').setDepth(9);
         this.engine.play('idle');
         this.enemies = this.physics.add.group({ maxSize: 64 });
         this.asteroids = this.physics.add.group({ maxSize: 24 });
-        this.bullets = this.physics.add.group({ maxSize: 96 });
+        this.bullets = this.physics.add.group({ maxSize: 120 });
+        this.hostileBullets=this.physics.add.group({maxSize:140});
+        this.shieldGraphics=this.add.graphics().setDepth(12);
 
-        const textStyle = { fontFamily: 'Arial', fontSize: '17px', color: '#edf5ff', backgroundColor: '#172139', padding: { x: 12, y: 9 } };
-        panel(this,12,10,776,68,this.accent).setDepth(20);
-        label(this,27,18,'SECTOR / '+this.stage.name.toUpperCase(),13,hex(this.accent)).setDepth(21);
-        this.scoreText=label(this,27,37,'000000',26,palette.text,{fontStyle:'bold'}).setDepth(21);
-        label(this,267,19,'HULL INTEGRITY',12,palette.muted).setDepth(21);
-        this.livesText=label(this,267,42,'3 / 3',15,palette.text).setDepth(21);
-        this.hullBars=Array.from({length:3},(_,i)=>this.add.rectangle(331+i*34,51,28,10,palette.cyan).setDepth(21));
-        label(this,484,19,'FLIGHT TIME',12,palette.muted).setDepth(21);
-        this.timeText=label(this,484,40,'00:00',22,palette.text).setDepth(21);
-        this.add.rectangle(400,585,800,30,palette.bg,0.83).setDepth(20);
-        label(this,16,577,'WASD / ARROWS • HOLD SPACE • DRAG TO STEER + FIRE',13,palette.muted).setDepth(21);
-        this.killText=label(this,784,577,'HOSTILES 0',13,'#70f4ff').setOrigin(1,0).setDepth(21);
+        const textStyle = {fontFamily:'Arial',fontSize:'16px',color:'#edf5ff',backgroundColor:'#172139',padding:{x:12,y:10}};
+        panel(this,12,10,776,88,this.accent).setDepth(20);
+        label(this,25,18,this.stage.name.toUpperCase(),12,hex(this.accent)).setDepth(21);
+        this.scoreText=label(this,25,37,'000000',24,palette.text,{fontStyle:'bold'}).setDepth(21);
+        this.killText=label(this,25,71,'HOSTILES 0',11,palette.muted).setDepth(21);
+        label(this,205,18,this.ship.name+' / HULL',12,hex(this.ship.color)).setDepth(21);
+        this.livesText=label(this,205,37,this.lives+' / '+this.ship.hull,15,palette.text).setDepth(21);
+        this.hullBars=Array.from({length:this.ship.hull},(_,i)=>this.add.rectangle(270+i*23,46,19,9,palette.cyan).setDepth(21));
+        this.shieldText=label(this,205,70,'SHIELD '+this.shield+'/'+this.ship.shield,12,'#70f4ff').setDepth(21);
+        label(this,390,18,'VOID ENERGY',12,'#c7aaff').setDepth(21);
+        this.energyTrack=this.add.rectangle(390,44,152,10,0x36415a).setOrigin(0,0.5).setDepth(21);
+        this.energyFill=this.add.rectangle(390,44,1,10,palette.purple).setOrigin(0,0.5).setDepth(22);
+        this.energyText=label(this,390,59,'0% / PULSE 50%',12,palette.muted).setDepth(21);
+        this.timeText=label(this,575,28,'00:00',20,palette.text).setDepth(21);
+        label(this,575,57,'FLIGHT',11,palette.muted).setDepth(21);
+        this.add.rectangle(400,580,800,40,palette.bg,0.9).setDepth(20);
+        label(this,15,565,this.weapon.name.toUpperCase()+' / HOLD SPACE OR DRAG',13,palette.muted).setDepth(21);
+        label(this,15,582,'Q / PULSE: clears nearby hostile fire',11,palette.muted).setDepth(21);
+        this.pulseButton=this.add.text(785,560,'VOID PULSE [Q]',textStyle).setOrigin(1,0).setDepth(30).setInteractive({useHandCursor:true});
+        this.pulseButton.on('pointerdown',(pointer,x,y,event)=>{event.stopPropagation();this.activatePulse();});
+        this.refreshCombatHUD();
         const settings = { Easy: [1500, 155], Medium: [1000, 200], Hard: [650, 250] };
         const [delay, speed] = settings[this.stage.difficulty] || settings.Medium;
         this.enemySpeed = speed;
@@ -106,8 +126,9 @@ export default class GameScene extends Phaser.Scene {
         this.physics.add.overlap(this.player, this.enemies, this.hitEnemy, null, this);
         this.physics.add.overlap(this.player, this.asteroids, this.hitEnemy, null, this);
 
+        this.physics.add.overlap(this.player,this.hostileBullets,this.hitHostileBullet,null,this);
         const keyboard = this.input.keyboard;
-        this.keys = keyboard?.addKeys({ up: 'W', down: 'S', left: 'A', right: 'D', fire: 'SPACE', pause: 'ESC' });
+        this.keys = keyboard?.addKeys({ up: 'W', down: 'S', left: 'A', right: 'D', fire: 'SPACE', pause: 'ESC', pulse:'Q' });
         this.cursors = keyboard?.createCursorKeys();
         this.pauseButton = this.add.text(this.width - 25, 25, 'II  PAUSE', textStyle).setOrigin(1, 0).setDepth(30).setInteractive({ useHandCursor: true });
         this.pauseButton.on('pointerdown', (pointer, x, y, event) => { event.stopPropagation(); this.togglePause(); });
@@ -130,10 +151,10 @@ export default class GameScene extends Phaser.Scene {
     }
 
     startDrag(pointer) {
-        if (this.isGameOver || this.paused || this.dragId !== null) return;
+        if (this.isGameOver || this.paused || this.dragId !== null || pointer.y<100 || pointer.y>560) return;
         this.dragId = pointer.id;
         this.dragTarget = { x: pointer.x, y: pointer.y - (pointer.wasTouch ? 44 : 0) };
-        this.fireBullet(this.time.now);
+        this.fireBullet(this.flightTime*1000);
     }
 
     moveDrag(pointer) {
@@ -181,6 +202,9 @@ export default class GameScene extends Phaser.Scene {
         this.bgVoid.tilePositionY -= 30 * dt;
         this.bgStars.tilePositionY -= 120 * dt;
         this.flightTime += dt;
+        const combatTime=this.flightTime*1000;
+        if(this.keys?.pulse && Phaser.Input.Keyboard.JustDown(this.keys.pulse))this.activatePulse();
+        this.updateCombat(combatTime,dt);
         const seconds=Math.floor(this.flightTime);
         this.timeText.setText(String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0'));
         this.dustGraphics.clear();
@@ -194,25 +218,26 @@ export default class GameScene extends Phaser.Scene {
         let y = Number(down('down', 'down')) - Number(down('up', 'up'));
         const len = Math.hypot(x, y);
         if (len > 0) {
-            x = x / len * 300;
-            y = y / len * 300;
+            x = x / len * this.ship.speed;
+            y = y / len * this.ship.speed;
         } else if (this.dragId !== null) {
             const targetX = Phaser.Math.Clamp(this.dragTarget.x, 25, this.width - 25);
-            const targetY = Phaser.Math.Clamp(this.dragTarget.y, 25, this.height - 25);
+            const targetY = Phaser.Math.Clamp(this.dragTarget.y, 25, this.height - 52);
             x = (targetX - this.player.x) * 12;
             y = (targetY - this.player.y) * 12;
             const speed = Math.hypot(x, y);
-            if (speed > 620) { x *= 620 / speed; y *= 620 / speed; }
+            const limit=this.ship.speed*1.8;
+            if(speed>limit){x*=limit/speed;y*=limit/speed;}
         }
         this.player.setVelocity(x, y);
         this.engine.setPosition(this.player.x, this.player.y + 25);
         this.engine.play(Math.hypot(x, y) > 10 ? 'powering' : 'idle', true);
-        if (this.keys?.fire?.isDown || this.dragId !== null) this.fireBullet(time);
+        if (this.keys?.fire?.isDown || this.dragId !== null) this.fireBullet(combatTime);
 
-        const flashing = time < this.invulnerableUntil && Math.floor(time / 90) % 2 === 0;
+        const flashing = combatTime < this.invulnerableUntil && Math.floor(combatTime / 90) % 2 === 0;
         this.player.setAlpha(flashing ? 0.45 : 1);
         this.engine.setAlpha(flashing ? 0.45 : 1);
-        for (const group of [this.enemies, this.asteroids, this.bullets]) {
+        for (const group of [this.enemies, this.asteroids, this.bullets,this.hostileBullets]) {
             for (const obj of group.getChildren().slice()) {
                 if (obj.y > this.height + 100 || obj.y < -120 || obj.x < -120 || obj.x > this.width + 120) obj.destroy();
             }
@@ -222,13 +247,13 @@ export default class GameScene extends Phaser.Scene {
     spawnEnemy() {
         if (this.paused || this.isGameOver || this.enemies.isFull()) return;
         const types = [
-            { key: 'enemy_scout', speedMult: 1, score: 10, anim: 'scout', hp: 1 },
-            { key: 'enemy_fighter', speedMult: 1.2, score: 20, anim: 'fighter', hp: 2 },
-            { key: 'enemy_frigate', speedMult: 0.8, score: 30, anim: 'frigate', hp: 3 }
+            { key: 'enemy_scout', speedMult: 1, score: 10, anim: 'scout', hp: 1, energy:8 },
+            { key: 'enemy_fighter', speedMult: 1.2, score: 20, anim: 'fighter', hp: 2, energy:12 },
+            { key: 'enemy_frigate', speedMult: 0.8, score: 30, anim: 'frigate', hp: 3, energy:18 }
         ];
         const type = Phaser.Utils.Array.GetRandom(types);
         const enemy = this.enemies.create(Phaser.Math.Between(50, this.width - 50), -50, type.key);
-        enemy.setData('type', type).setData('hp', type.hp);
+        enemy.setData('type', type).setData('hp', type.hp).setData('nextFire',this.flightTime*1000+700+Math.random()*650).setData('phase',Math.random()*6.28);
         this.setHitbox(enemy, 0.7);
         enemy.setVelocityY(this.enemySpeed * type.speedMult);
     }
@@ -243,40 +268,93 @@ export default class GameScene extends Phaser.Scene {
     }
 
     fireBullet(time) {
-        if (this.isGameOver || this.paused || time < this.nextShot || this.bullets.isFull()) return;
-        this.nextShot = time + 150;
-        const bullet = this.bullets.create(this.player.x, this.player.y - 30, 'bullet');
-        this.setHitbox(bullet, 0.8);
-        bullet.setVelocityY(-580);
-        this.emitFX(this.player.x,this.player.y-30,2,palette.cyan);
-        playCue(this,'shot');
+        if(this.isGameOver||this.paused||time<this.nextShot||this.bullets.isFull())return;
+        this.nextShot=time+fireDelay(this.weapon,this.energy);
+        for(const angle of this.weapon.angles){
+            if(this.bullets.isFull())break;
+            const b=this.bullets.create(this.player.x,this.player.y-25,'shot_'+this.ship.weapon);
+            b.setData('damage',this.weapon.damage);
+            this.setHitbox(b,0.75);
+            b.setRotation(angle);
+            b.setVelocity(Math.sin(angle)*this.weapon.speed,-Math.cos(angle)*this.weapon.speed);
+        }
+        this.emitFX(this.player.x,this.player.y-25,2,this.ship.color);playCue(this,'shot');
     }
-
-    hitBulletEnemy(bullet, enemy) {
-        if (this.isGameOver || !bullet.active || !enemy.active) return;
-        bullet.destroy();
-        const hp = enemy.getData('hp') - 1;
-        enemy.setData('hp', hp);
-        if (hp > 0) return this.flashHit(enemy);
-        const type = enemy.getData('type');
-        const { x, y } = enemy;
-        enemy.destroy();
-        this.createExplosion(x, y, type.anim);
-        this.kills++;
-        this.killText.setText('HOSTILES '+this.kills);
-        this.addScore(type.score);
+    hitBulletEnemy(bullet,enemy){
+        if(this.isGameOver||!bullet.active||!enemy.active)return;
+        const damage=bullet.getData('damage')||1;bullet.destroy();
+        this.damageEnemy(enemy,damage);
     }
-
-    hitBulletAsteroid(bullet, asteroid) {
-        if (this.isGameOver || !bullet.active || !asteroid.active) return;
-        bullet.destroy();
-        const hp = asteroid.getData('hp') - 1;
-        asteroid.setData('hp', hp);
-        if (hp > 0) return this.flashHit(asteroid);
-        const { x, y } = asteroid;
-        asteroid.destroy();
-        this.createExplosion(x, y, 'scout');
-        this.addScore(5);
+    damageEnemy(enemy,damage){
+        if(!enemy.active)return;
+        const hp=enemy.getData('hp')-damage;enemy.setData('hp',hp);
+        if(hp>0){this.flashHit(enemy);return;}
+        const type=enemy.getData('type'),{x,y}=enemy;enemy.destroy();
+        this.createExplosion(x,y,type.anim);
+        this.kills++;this.killText.setText('HOSTILES '+this.kills);
+        this.addScore(type.score);this.energy=charge(this.energy,type.energy);this.refreshCombatHUD();
+    }
+    hitBulletAsteroid(bullet,asteroid){
+        if(this.isGameOver||!bullet.active||!asteroid.active)return;
+        const damage=bullet.getData('damage')||1;bullet.destroy();
+        const hp=asteroid.getData('hp')-damage;asteroid.setData('hp',hp);
+        if(hp>0){this.flashHit(asteroid);return;}
+        const {x,y}=asteroid;asteroid.destroy();this.createExplosion(x,y,'scout');this.addScore(5);
+        this.energy=charge(this.energy,3);this.refreshCombatHUD();
+    }
+    updateCombat(time,dt){
+        if(this.shield<this.ship.shield && time>=this.rechargeAt){
+            this.shield++;this.rechargeAt=time+shieldRecharge;this.refreshCombatHUD();
+        }
+        for(const e of this.enemies.getChildren()){
+            if(!e.active)continue;
+            const type=e.getData('type');
+            if(type.anim==='scout')e.setVelocityX(Math.sin(time/420+e.getData('phase'))*85);
+            else if(type.anim==='fighter')e.setVelocityX(Phaser.Math.Clamp((this.player.x-e.x)*0.9,-115,115));
+            else e.setVelocityX(Math.sin(time/900+e.getData('phase'))*35);
+            if(e.y>105&&e.y<this.height-100&&time>=e.getData('nextFire')){
+                const delay=type.anim==='frigate'?1900:type.anim==='fighter'?1550:2400;
+                e.setData('nextFire',time+delay+Math.random()*500);
+                const base=type.anim==='scout'?Math.PI/2:Math.atan2(this.player.y-e.y,this.player.x-e.x);
+                const angles=type.anim==='frigate'?[-0.22,0,0.22]:[0];
+                for(const spread of angles){
+                    if(this.hostileBullets.isFull())break;
+                    const b=this.hostileBullets.create(e.x,e.y+15,'hostile_shot').setDepth(7);
+                    const speed=this.stage.difficulty==='Hard'?260:200;
+                    this.setHitbox(b,0.7);b.setVelocity(Math.cos(base+spread)*speed,Math.sin(base+spread)*speed);
+                }
+            }
+        }
+        this.shieldGraphics.clear();
+        if(this.shield>0){
+            this.shieldGraphics.lineStyle(2,0x70f4ff,0.45).strokeCircle(this.player.x,this.player.y,29);
+        }
+        if(this.pulseVisual>0){
+            this.pulseVisual=Math.max(0,this.pulseVisual-dt);
+            this.shieldGraphics.lineStyle(4,palette.purple,this.pulseVisual/0.5).strokeCircle(this.pulseX,this.pulseY,30+(1-this.pulseVisual/0.5)*(pulseRadius-30));
+        }
+    }
+    refreshCombatHUD(){
+        this.livesText.setText(this.lives+' / '+this.ship.hull);
+        this.hullBars.forEach((b,i)=>b.setFillStyle(i<this.lives?(this.lives===1?palette.danger:palette.cyan):0x36415a));
+        this.shieldText.setText('SHIELD '+this.shield+'/'+this.ship.shield);
+        this.energyFill.setDisplaySize(Math.max(1,152*this.energy/100),10).setAlpha(this.energy>0?1:0);
+        this.energyText.setText(this.energy+'% / '+(this.energy>=70?'OVERDRIVE':this.energy>=pulseCost?'PULSE READY':'PULSE 50%'));
+        this.pulseButton.setAlpha(this.energy>=pulseCost?1:0.5);
+    }
+    activatePulse(){
+        if(this.isGameOver||this.paused||this.energy<pulseCost)return false;
+        this.energy-=pulseCost;this.pulses++;this.pulseVisual=0.5;
+        this.pulseX=this.player.x;this.pulseY=this.player.y;
+        const near=o=>Math.hypot(o.x-this.pulseX,o.y-this.pulseY)<=pulseRadius;
+        for(const b of this.hostileBullets.getChildren().slice())if(b.active&&near(b))b.destroy();
+        for(const e of this.enemies.getChildren().slice())if(e.active&&near(e))this.damageEnemy(e,2);
+        this.emitFX(this.pulseX,this.pulseY,36,palette.purple);
+        playCue(this,'explode');this.refreshCombatHUD();return true;
+    }
+    hitHostileBullet(player,bullet){
+        if(this.isGameOver||!bullet.active)return;
+        bullet.destroy();this.takeDamage();
     }
 
     flashHit(obj) {
@@ -290,30 +368,26 @@ export default class GameScene extends Phaser.Scene {
         this.scoreText.setText(String(this.score).padStart(6,'0'));
     }
 
-    hitEnemy(player, enemy) {
-        if (this.isGameOver || !enemy.active || this.time.now < this.invulnerableUntil) return;
-        const { x, y } = enemy;
-        const type = enemy.getData('type');
-        enemy.destroy();
-        this.createExplosion(x, y, type?.anim || 'scout');
-        this.lives--;
-        this.livesText.setText(this.lives+' / 3');
-        this.hullBars.forEach((b,i)=>b.setFillStyle(i<this.lives?(this.lives===1?palette.danger:palette.cyan):0x36415a));
-        playCue(this,'hit');
-        player.setTexture(this.lives === 2 ? 'player_slight' : this.lives === 1 ? 'player_damaged' : 'player_very');
-        this.setHitbox(player, 0.62);
-        this.invulnerableUntil = this.time.now + 1100;
-        this.cameras.main.shake(120, 0.003);
-        if (this.lives <= 0) {
-            this.isGameOver = true;
-            this.dragId = null;
-            this.physics.pause();
-            this.spawnEvent.remove();
-            this.asteroidEvent.remove();
-            this.music?.stop();
-            this.pauseButton.disableInteractive();
-            this.time.delayedCall(700, () => this.scene.start('GameOverScene', { score: this.score, stage: this.stage, kills: this.kills, elapsed: Math.floor(this.flightTime) }));
+    hitEnemy(player,enemy){
+        if(this.isGameOver||!enemy.active||this.flightTime*1000<this.invulnerableUntil)return;
+        const {x,y}=enemy,type=enemy.getData('type');
+        enemy.destroy();this.createExplosion(x,y,type?.anim||'scout');this.takeDamage();
+    }
+    takeDamage(){
+        const now=this.flightTime*1000;
+        if(this.isGameOver||now<this.invulnerableUntil)return false;
+        const result=absorbDamage(this.lives,this.shield);
+        this.lives=result.hull;this.shield=result.shield;
+        this.rechargeAt=now+shieldRecharge;this.invulnerableUntil=now+900;
+        this.refreshCombatHUD();playCue(this,'hit');
+        this.cameras.main.shake(120,0.003);
+        if(this.lives<=0){
+            this.isGameOver=true;this.dragId=null;this.physics.pause();
+            this.spawnEvent.remove();this.asteroidEvent.remove();this.music?.stop();
+            this.pauseButton.disableInteractive();this.pulseButton.disableInteractive();
+            this.time.delayedCall(700,()=>this.scene.start('GameOverScene',{score:this.score,stage:this.stage,shipId:this.ship.id,kills:this.kills,elapsed:Math.floor(this.flightTime),pulses:this.pulses}));
         }
+        return true;
     }
 
     createExplosion(x, y, animType) {
