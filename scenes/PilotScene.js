@@ -33,13 +33,13 @@ export default class PilotScene extends Phaser.Scene {
    });
   }else{
    panel(this,30,166,740,83,palette.cyan);
-   label(this,46,178,'RUNS '+p.runs+'     BEST SCORE '+p.best+'     HOSTILES '+p.kills,17,palette.text);
-   label(this,46,211,'PULSES '+p.pulses+'     FLIGHT '+Math.floor(p.seconds/60)+'m '+p.seconds%60+'s',15,palette.muted);
+   label(this,46,178,'RUNS '+p.runs+'   WINS '+p.wins+'   BEST '+p.best+'   HOSTILES '+p.kills,17,palette.text);
+   label(this,46,211,'PULSES '+p.pulses+'     FLIGHT '+Math.floor(p.seconds/60)+'m '+p.seconds%60+'s   /   SECTORS '+p.cleared.length+'/3',15,palette.muted);
    achievements.forEach((a,i)=>{
-    const x=32+(i%2)*375,y=266+Math.floor(i/2)*58,done=p.achievements.includes(a.id);
-    panel(this,x,y,360,53,done?palette.cyan:0x46516c);
+    const x=32+(i%2)*375,y=254+Math.floor(i/2)*49,done=p.achievements.includes(a.id);
+    panel(this,x,y,360,45,done?palette.cyan:0x46516c);
     label(this,x+10,y+5,(done?'✓ ':'○ ')+a.name,15,done?'#70f4ff':palette.text);
-    label(this,x+10,y+28,a.detail,12,palette.muted);
+    label(this,x+10,y+24,a.detail,12,palette.muted);
    });
   }
   button(this,113,552,166,42,'< BACK',()=>this.scene.start(this.stage?'LoadoutScene':'MenuScene',this.stage?{stage:this.stage}:{}),palette.purple);
