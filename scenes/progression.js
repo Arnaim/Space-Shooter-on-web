@@ -18,12 +18,14 @@ export const achievements=[
  {id:'pulse',name:'Anomaly master',detail:'Activate 10 Void Pulses',test:p=>p.pulses>=10},
  {id:'veteran',name:'Veteran',detail:'Finish 10 runs',test:p=>p.runs>=10},
  {id:'engineer',name:'Engineer',detail:'Buy 5 upgrade ranks',test:p=>Object.values(p.upgrades).reduce((a,b)=>a+b,0)>=5},
- {id:'arsenal',name:'Arsenal',detail:'Unlock all weapon licenses',test:p=>p.licenses.length===3}
+ {id:'arsenal',name:'Arsenal',detail:'Unlock all weapon licenses',test:p=>p.licenses.length===3},
+ {id:'liberator',name:'Liberator',detail:'Win a sector mission',test:p=>p.wins>=1},
+ {id:'rebirth',name:'Rebirth',detail:'Clear all three sectors',test:p=>p.cleared.length===3}
 ];
 const int=(v,max=1e9)=>Number.isFinite(v)?Math.max(0,Math.min(max,Math.floor(v))):0;
 export function normalize(raw={}){
  raw=raw&&typeof raw==='object'?raw:{};
- return {version:1,credits:int(raw.credits),xp:int(raw.xp),runs:int(raw.runs),kills:int(raw.kills),pulses:int(raw.pulses),seconds:int(raw.seconds),best:int(raw.best),
+ return {version:1,wins:int(raw.wins),cleared:['Nebula Alpha','Void Core','Nautolan Prime'].filter(n=>Array.isArray(raw.cleared)&&raw.cleared.includes(n)),credits:int(raw.credits),xp:int(raw.xp),runs:int(raw.runs),kills:int(raw.kills),pulses:int(raw.pulses),seconds:int(raw.seconds),best:int(raw.best),
  upgrades:Object.fromEntries(upgrades.map(u=>[u.id,int(raw.upgrades?.[u.id],u.max)])),
  licenses:licenses.filter(l=>Array.isArray(raw.licenses)&&raw.licenses.includes(l.id)).map(l=>l.id),
  achievements:achievements.filter(a=>Array.isArray(raw.achievements)&&raw.achievements.includes(a.id)).map(a=>a.id)};
@@ -63,6 +65,7 @@ export function recordRun(p,data){
  const earned=Math.floor(score/10)+kills+(data.victory===true?100:0);
  const xp=Math.floor(score/5)+kills*2+(data.victory===true?75:0);
  p.credits=int(p.credits+earned);p.xp=int(p.xp+xp);p.runs++;p.kills=int(p.kills+kills);p.pulses=int(p.pulses+pulses);p.seconds=int(p.seconds+seconds);p.best=Math.max(p.best,score);
+ if(data.victory===true){p.wins=int(p.wins+1);const name=data.stage?.name;if(['Nebula Alpha','Void Core','Nautolan Prime'].includes(name)&&!p.cleared.includes(name))p.cleared.push(name);}
  return {earned,xp,unlocked:evaluate(p).map(a=>a.name)};
 }
 export function applyPermanent(p,ship,weapon){
