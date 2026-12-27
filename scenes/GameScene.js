@@ -211,6 +211,7 @@ export default class GameScene extends Phaser.Scene {
         if (this.isGameOver) return;
         if (this.keys && Phaser.Input.Keyboard.JustDown(this.keys.pause)) this.togglePause();
         if (this.paused) return;
+        if(this.bossDefeated&&this.missionState==='boss'){this.updateMission();return;}
         if(this.kills>=this.nextDraft){this.offerRunUpgrade();return;}
         const dt = Math.min(delta, 50) / 1000;
         this.bgVoid.tilePositionY -= 30 * dt;
@@ -396,7 +397,7 @@ export default class GameScene extends Phaser.Scene {
     }
     takeDamage(){
         const now=this.flightTime*1000;
-        if(this.isGameOver||now<this.invulnerableUntil)return false;
+        if(this.isGameOver||(this.bossDefeated&&this.missionState==='boss')||now<this.invulnerableUntil)return false;
         const result=absorbDamage(this.lives,this.shield);
         this.lives=result.hull;this.shield=result.shield;
         this.rechargeAt=now+this.rechargeDelay;this.invulnerableUntil=now+900;
@@ -485,9 +486,9 @@ export default class GameScene extends Phaser.Scene {
             g.fillStyle(0xa98aff,active?0.18:0.07).fillRect(h.x-115,165,230,395);
             g.lineStyle(2,0xa98aff,0.7).strokeRect(h.x-115,165,230,395);
         }else{
-            g.fillStyle(0xff627f,active?0.4:0.08).fillRect(h.x-45,165,90,395);
-            g.lineStyle(2,0xff627f,0.9).strokeRect(h.x-45,165,90,395);
-            if(active&&!h.fired){h.fired=true;if(Math.abs(this.player.x-h.x)<52&&this.player.y>=165)this.takeDamage();}
+            g.fillStyle(0xff627f,active?0.4:0.08).fillRect(h.x-45,120,90,440);
+            g.lineStyle(2,0xff627f,0.9).strokeRect(h.x-45,120,90,440);
+            if(active&&!h.fired){h.fired=true;if(Math.abs(this.player.x-h.x)<52&&this.player.y>=120)this.takeDamage();}
         }
     }
     finishMission(victory){
