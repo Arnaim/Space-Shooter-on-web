@@ -40,6 +40,6 @@ export default class MenuScene extends Phaser.Scene {
         this.input.keyboard?.once('keydown-ENTER',()=>this.launch());
         this.cameras.main.fadeIn(300,8,11,25);
     }
-    launch(){if(this.leaving)return;this.leaving=true;this.scene.start('StageSelectScene');}
+    launch(){if(this.leaving)return;this.leaving=true;this.scene.start('ModeSelectScene');}
     update(time,delta){this.scroll?.(delta);}
 }
