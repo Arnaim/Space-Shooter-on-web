@@ -1,0 +1,49 @@
+import {backdrop,button,label,palette,panel} from './rebirthTheme.js';
+import {loadProfile,saveProfile,canPersist,pilotLevel,upgrades,licenses,achievements,upgradeCost,buyUpgrade,buyLicense} from './progression.js';
+export default class PilotScene extends Phaser.Scene {
+ constructor(){super('PilotScene');}
+ init(data={}){this.tab=data.tab||'upgrades';this.stage=data.stage;}
+ create(){
+  const p=loadProfile();this.scroll=backdrop(this);
+  label(this,30,20,'FLIGHT COMMAND / PILOT RECORD',13,'#70f4ff');
+  label(this,30,48,'PILOT PROGRESSION',32,palette.text,{fontStyle:'bold'});
+  label(this,770,32,'LEVEL '+pilotLevel(p)+'  /  '+p.credits+' CR',19,'#70f4ff').setOrigin(1,0);
+  label(this,30,91,'XP '+p.xp+'  /  Next level at '+pilotLevel(p)*250+' XP',14,palette.muted);
+  const go=tab=>this.scene.restart({tab,stage:this.stage});
+  ['upgrades','weapons','records'].forEach((t,i)=>button(this,150+i*250,135,225,38,t.toUpperCase(),()=>go(t),palette.purple,t===this.tab));
+  if(this.tab==='upgrades'){
+   upgrades.forEach((u,i)=>{
+    const y=168+i*80,rank=p.upgrades[u.id],cost=upgradeCost(u,rank);
+    panel(this,30,y,740,70,palette.cyan);
+    label(this,46,y+9,u.name.toUpperCase(),18,palette.text,{fontStyle:'bold'});
+    label(this,46,y+36,u.detail+'  /  Rank '+rank+'/'+u.max,14,palette.muted);
+    button(this,656,y+35,196,38,rank>=u.max?'MAXED':cost+' CR',()=>{
+     if(buyUpgrade(p,u.id)){saveProfile(p);go('upgrades');}
+    },palette.cyan,rank<u.max&&p.credits>=cost);
+   });
+  }else if(this.tab==='weapons'){
+   label(this,32,165,'Native weapons are always free. Licenses enable use on any ship.',14,palette.muted);
+   licenses.forEach((l,i)=>{
+    const y=200+i*91,owned=p.licenses.includes(l.id);
+    panel(this,30,y,740,78,palette.purple);
+    label(this,46,y+23,l.name.toUpperCase(),21,palette.text);
+    button(this,650,y+39,210,42,owned?'LICENSED':l.cost+' CR',()=>{
+     if(buyLicense(p,l.id)){saveProfile(p);go('weapons');}
+    },palette.purple,!owned&&p.credits>=l.cost);
+   });
+  }else{
+   panel(this,30,166,740,83,palette.cyan);
+   label(this,46,178,'RUNS '+p.runs+'     BEST SCORE '+p.best+'     HOSTILES '+p.kills,17,palette.text);
+   label(this,46,211,'PULSES '+p.pulses+'     FLIGHT '+Math.floor(p.seconds/60)+'m '+p.seconds%60+'s',15,palette.muted);
+   achievements.forEach((a,i)=>{
+    const x=32+(i%2)*375,y=266+Math.floor(i/2)*58,done=p.achievements.includes(a.id);
+    panel(this,x,y,360,53,done?palette.cyan:0x46516c);
+    label(this,x+10,y+5,(done?'✓ ':'○ ')+a.name,15,done?'#70f4ff':palette.text);
+    label(this,x+10,y+28,a.detail,12,palette.muted);
+   });
+  }
+  button(this,113,552,166,42,'< BACK',()=>this.scene.start(this.stage?'LoadoutScene':'MenuScene',this.stage?{stage:this.stage}:{}),palette.purple);
+  label(this,770,551,canPersist()?'LOCAL SAVE / THIS BROWSER':'SAVE UNAVAILABLE / SESSION ONLY',12,palette.muted).setOrigin(1,0.5);
+ }
+ update(time,delta){this.scroll?.(delta);}
+}
