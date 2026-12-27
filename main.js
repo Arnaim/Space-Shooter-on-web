@@ -1,5 +1,6 @@
 import MenuScene from './scenes/MenuScene.js';
 import StageSelectScene from './scenes/StageSelectScene.js';
+import LoadoutScene from './scenes/LoadoutScene.js';
 import GameScene from './scenes/GameScene.js';
 import GameOverScene from './scenes/GameOverScene.js';
 
@@ -14,9 +15,9 @@ const config = {
         mode: Phaser.Scale.FIT,
         autoCenter: Phaser.Scale.CENTER_BOTH
     },
-    input: { activePointers: 2 },
+    input: { activePointers: 3 },
     physics: { default: 'arcade', arcade: { debug: false, fps: 60, fixedStep: true } },
-    scene: [MenuScene, StageSelectScene, GameScene, GameOverScene]
+    scene: [MenuScene, StageSelectScene, LoadoutScene, GameScene, GameOverScene]
 };
 
 new Phaser.Game(config);
