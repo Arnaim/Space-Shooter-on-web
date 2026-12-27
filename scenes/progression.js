@@ -1,3 +1,4 @@
+import {modeIds,emptyModeRecord} from './modes.js';
 // Local pilot progression. No accounts, network calls, or paid currency.
 const KEY='void-shooter.rebirth.pilot.v1';
 export const upgrades=[
@@ -19,13 +20,21 @@ export const achievements=[
  {id:'veteran',name:'Veteran',detail:'Finish 10 runs',test:p=>p.runs>=10},
  {id:'engineer',name:'Engineer',detail:'Buy 5 upgrade ranks',test:p=>Object.values(p.upgrades).reduce((a,b)=>a+b,0)>=5},
  {id:'arsenal',name:'Arsenal',detail:'Unlock all weapon licenses',test:p=>p.licenses.length===3},
- {id:'liberator',name:'Liberator',detail:'Win a sector mission',test:p=>p.wins>=1},
+ {id:'liberator',name:'Liberator',detail:'Win a sector mission',test:p=>p.cleared.length>=1},
  {id:'rebirth',name:'Rebirth',detail:'Clear all three sectors',test:p=>p.cleared.length===3}
 ];
 const int=(v,max=1e9)=>Number.isFinite(v)?Math.max(0,Math.min(max,Math.floor(v))):0;
+function normalizeRecord(raw={}){
+ raw=raw&&typeof raw==='object'?raw:{};
+ return Object.fromEntries(Object.keys(emptyModeRecord()).map(k=>[k,int(raw[k])]));
+}
+function normalizeDaily(raw){
+ if(!raw||typeof raw!=='object')return {};
+ return Object.fromEntries(Object.keys(raw).filter(k=>/^\d{4}-\d{2}-\d{2}$/.test(k)).sort().slice(-90).map(k=>[k,normalizeRecord(raw[k])]));
+}
 export function normalize(raw={}){
  raw=raw&&typeof raw==='object'?raw:{};
- return {version:1,wins:int(raw.wins),cleared:['Nebula Alpha','Void Core','Nautolan Prime'].filter(n=>Array.isArray(raw.cleared)&&raw.cleared.includes(n)),credits:int(raw.credits),xp:int(raw.xp),runs:int(raw.runs),kills:int(raw.kills),pulses:int(raw.pulses),seconds:int(raw.seconds),best:int(raw.best),
+ return {version:1,modes:Object.fromEntries(modeIds.map(id=>[id,normalizeRecord(raw.modes?.[id])])),daily:normalizeDaily(raw.daily),wins:int(raw.wins),cleared:['Nebula Alpha','Void Core','Nautolan Prime'].filter(n=>Array.isArray(raw.cleared)&&raw.cleared.includes(n)),credits:int(raw.credits),xp:int(raw.xp),runs:int(raw.runs),kills:int(raw.kills),pulses:int(raw.pulses),seconds:int(raw.seconds),best:int(raw.best),
  upgrades:Object.fromEntries(upgrades.map(u=>[u.id,int(raw.upgrades?.[u.id],u.max)])),
  licenses:licenses.filter(l=>Array.isArray(raw.licenses)&&raw.licenses.includes(l.id)).map(l=>l.id),
  achievements:achievements.filter(a=>Array.isArray(raw.achievements)&&raw.achievements.includes(a.id)).map(a=>a.id)};
@@ -65,7 +74,11 @@ export function recordRun(p,data){
  const earned=Math.floor(score/10)+kills+(data.victory===true?100:0);
  const xp=Math.floor(score/5)+kills*2+(data.victory===true?75:0);
  p.credits=int(p.credits+earned);p.xp=int(p.xp+xp);p.runs++;p.kills=int(p.kills+kills);p.pulses=int(p.pulses+pulses);p.seconds=int(p.seconds+seconds);p.best=Math.max(p.best,score);
- if(data.victory===true){p.wins=int(p.wins+1);const name=data.stage?.name;if(['Nebula Alpha','Void Core','Nautolan Prime'].includes(name)&&!p.cleared.includes(name))p.cleared.push(name);}
+ const mode=modeIds.includes(data.mode)?data.mode:'campaign';
+ const update=r=>{r.runs=int(r.runs+1);r.wins=int(r.wins+(data.victory===true?1:0));r.best=Math.max(r.best,score);r.kills=int(r.kills+kills);r.seconds=int(r.seconds+seconds);r.wave=Math.max(r.wave,int(data.wave));r.bosses=Math.max(r.bosses,int(data.bosses));};
+ update(p.modes[mode]);
+ if(mode==='daily'&&typeof data.day==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(data.day)){p.daily[data.day]??=emptyModeRecord();update(p.daily[data.day]);}
+ if(data.victory===true){p.wins=int(p.wins+1);const name=data.stage?.name;if(mode==='campaign'&&['Nebula Alpha','Void Core','Nautolan Prime'].includes(name)&&!p.cleared.includes(name))p.cleared.push(name);}
  return {earned,xp,unlocked:evaluate(p).map(a=>a.name)};
 }
 export function applyPermanent(p,ship,weapon){
