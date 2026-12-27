@@ -5,18 +5,17 @@ import GameOverScene from './scenes/GameOverScene.js';
 
 const config = {
     type: Phaser.AUTO,
+    parent: 'game',
     width: 800,
     height: 600,
+    backgroundColor: '#070b16',
+    pixelArt: true,
     scale: {
         mode: Phaser.Scale.FIT,
         autoCenter: Phaser.Scale.CENTER_BOTH
     },
-    physics: {
-        default: 'arcade',
-        arcade: {
-            debug: false
-        }
-    },
+    input: { activePointers: 2 },
+    physics: { default: 'arcade', arcade: { debug: false, fps: 60, fixedStep: true } },
     scene: [MenuScene, StageSelectScene, GameScene, GameOverScene]
 };
 
