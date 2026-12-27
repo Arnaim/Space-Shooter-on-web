@@ -1,3 +1,4 @@
+import {modeOf,modeNames} from './modes.js';
 import {loadProfile,availableWeapons} from './progression.js';
 import { backdrop, button, label, palette, panel, hex } from './rebirthTheme.js';
 import { ships, weapons, makeCombatTextures } from './combatRules.js';
@@ -9,7 +10,7 @@ export default class LoadoutScene extends Phaser.Scene {
         this.scroll=backdrop(this);
         label(this,32,24,'FLIGHT COMMAND / HANGAR',13,'#70f4ff');
         label(this,32,58,'CHOOSE YOUR SHIP',38,palette.text,{fontStyle:'bold'});
-        label(this,34,108,'Destination: '+(this.stage?.name||'Void Core')+'  /  Select a combat profile.',16,palette.muted);
+        label(this,34,108,'Operation: '+modeNames[modeOf(this.stage)]+(modeOf(this.stage)==='campaign'?' / '+(this.stage?.name||'Void Core'):'')+'  /  Select a combat profile.',16,palette.muted);
         const profile=loadProfile();
         ships.forEach((s,i)=>{
             const x=30+i*250,y=150;
@@ -24,7 +25,7 @@ export default class LoadoutScene extends Phaser.Scene {
             const weaponButton=button(this,x+120,y+267,208,36,weapons[selected].name+'  ↻',()=>{selected=options[(options.indexOf(selected)+1)%options.length];weaponButton.t.setText(weapons[selected].name+'  ↻');},s.color);
             button(this,x+120,y+315,208,42,'LAUNCH  >',()=>this.launch(s.id,selected),s.color,true);
         });
-        button(this,112,545,164,44,'< SECTORS',()=>{if(!this.leaving){this.leaving=true;this.scene.start('StageSelectScene');}},palette.purple);
+        button(this,112,545,164,44,'< BACK',()=>{if(!this.leaving){this.leaving=true;this.scene.start(modeOf(this.stage)==='campaign'?'StageSelectScene':'ModeSelectScene');}},palette.purple);
         button(this,650,545,236,44,'PILOT / UPGRADES',()=>{if(!this.leaving){this.leaving=true;this.scene.start('PilotScene',{stage:this.stage});}},palette.purple);
         this.cameras.main.fadeIn(250,8,11,25);
     }
