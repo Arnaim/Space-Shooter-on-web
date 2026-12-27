@@ -1,6 +1,6 @@
 # VOID SHOOTER — Rebirth
 
-A Phaser 3 arcade space shooter. The Rebirth development branch is being upgraded in milestones; Milestone 1 focuses on reliable controls, combat and scene lifecycle. Milestone 2 adds the Rebirth visual identity, animated menus, sector cards, combat HUD, particles and synthesized effects.
+A Phaser 3 arcade space shooter. The Rebirth development branch is being upgraded in milestones; Milestone 1 focuses on reliable controls, combat and scene lifecycle. Milestone 2 adds the Rebirth visual identity, animated menus, sector cards, combat HUD, particles and synthesized effects. Milestone 3 adds selectable ships, distinct weapons, enemy projectiles, rechargeable shields and Void Energy.
 
 ## Run locally
 
@@ -10,6 +10,7 @@ From the repository root, run `python3 -m http.server 8000` and open http://loca
 
 - WASD or arrow keys: move.
 - Hold Space: continuous fire.
+- Q or the on-screen Void Pulse button: spend 50 Void Energy to clear nearby hostile shots and deal area damage.
 - Mouse or touch: press and drag to steer and fire continuously.
 - Esc or the on-screen pause button: pause or resume. Losing window focus pauses the game.
 - Retry the same sector, choose another sector, or return to the menu after defeat.
@@ -23,7 +24,10 @@ From the repository root, run `python3 -m http.server 8000` and open http://loca
 
 ## Combat
 
-- Three hull points with a brief invulnerability period after damage.
+- Wraith: 2 hull, 1 shield, fast Pulse cannon; Vanguard: 3 hull, 1 shield, Tri-shot; Bastion: 4 hull, 2 shield, high-damage Rail cannon.
+- Shields absorb hits first and recharge one point every 8.5 seconds without damage. Hits grant a short invulnerability period.
+- Scout ships weave and fire downwards; fighters pursue horizontally and aim; frigates fire a three-projectile spread.
+- Destroy enemies and asteroids to gain Void Energy (maximum 100). At 70 or more, firing cooldown is 25% shorter. Spend 50 on Void Pulse (190-pixel radius, clears hostile projectiles, deals 2 damage to nearby enemies). Pulse kills can earn energy back.
 - Scout, fighter and frigate enemies require one, two and three hits respectively.
 - Asteroids can be destroyed with three hits.
 - Sector difficulty changes enemy speed and spawn rate.
@@ -35,7 +39,7 @@ From the repository root, run `python3 -m http.server 8000` and open http://loca
 3. Try touch dragging, releasing outside the canvas, and pausing/resuming.
 4. Take damage in quick succession; verify only one hull point is lost within the grace period.
 5. Lose a run, retry the same sector repeatedly, and confirm audio and difficulty reset correctly.
-6. Resize the browser and test on a real phone in landscape and portrait orientations.
+6. Test each ship and its weapon, shield recovery, energy thresholds, Void Pulse and retry loadout retention. Resize the browser and test on a real phone in landscape and portrait orientations.
 7. Verify the logo, all three sector themes, hover/tap controls, hull bars, timer and hostile count, and the post-run report.
 8. Toggle audio off and on; check that music and synthesized effects respect the setting.
 
@@ -44,4 +48,4 @@ From the repository root, run `python3 -m http.server 8000` and open http://loca
 - **Sprites & VFX:** [FoozleCC](https://foozlecc.itch.io/)
 - **Music:** [AlkaKrab](https://alkakrab.itch.io/)
 
-No third-party asset packs were added in Milestones 1 or 2. The Rebirth emblem, procedural UI art, particles and synthesized cues are authored for this project.
+No third-party asset packs were added in Milestones 1–3. The Rebirth emblem, procedural UI art, ship and projectile sprites, particles and synthesized cues are authored for this project.
