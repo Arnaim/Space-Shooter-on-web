@@ -1,3 +1,4 @@
+import {loadProfile,pilotLevel} from './progression.js';
 import { backdrop, button, label, palette, panel } from './rebirthTheme.js';
 export default class MenuScene extends Phaser.Scene {
     constructor() { super('MenuScene'); }
@@ -28,6 +29,9 @@ export default class MenuScene extends Phaser.Scene {
             this.sound.setMute(!this.sound.mute);
             mute.t.setText(this.sound.mute ? 'AUDIO: OFF' : 'AUDIO: ON');
         }, palette.purple);
+        const pilot=loadProfile();
+        label(this,585,421,'PILOT LV '+pilotLevel(pilot)+' / '+pilot.credits+' CR',15,palette.muted).setOrigin(0.5);
+        button(this,585,468,272,48,'PILOT PROGRESSION',()=>{if(!this.leaving){this.leaving=true;this.scene.start('PilotScene');}},palette.purple);
         label(this, w-34,h-30,'WASD / ARROWS  •  TOUCH READY',12,palette.muted).setOrigin(1);
         if(this.cache.audio.exists('menuMusic')){
             this.music=this.sound.add('menuMusic',{loop:true,volume:0.4});this.music.play();
