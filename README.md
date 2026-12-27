@@ -51,6 +51,15 @@ From the repository root, run `python3 -m http.server 8000` and open http://loca
 - Nine achievements and lifetime records are shown in Pilot Progression. Retry preserves ship and weapon selections.
 - Victory and sector clear records persist alongside the existing pilot save.
 
+## Additional game modes (Milestone 6)
+
+- Campaign: three story missions with waves, minibosses and flagships.
+- Endless Survival: unlimited formation waves, with speed and spawn rate increasing every 20 active flight seconds, capped for performance.
+- Boss Rush: the three flagships consecutively, without regular waves, hazards or asteroid spawns. Recover one shield point and 20 energy between bosses.
+- Daily Challenge: one date-seeded sector per UTC day, fixed Vanguard and Tri-shot, no permanent upgrades. Seeded formation positions, enemy spawn/fire variation and mutation drafts; player actions can alter the actual encounter. Retries retain the selected date's seed.
+- Each mode has its own runs, wins, high score, kills, time, best wave and boss count. Daily records retain the latest 90 played dates. These are local personal records, not online leaderboards. Legacy lifetime statistics and campaign clears are preserved.
+- All modes grant normal progression rewards. Only campaign victories advance campaign sector completion.
+
 ## Manual browser smoke test
 
 1. Launch the game; verify sprites and music load without console errors.
@@ -67,6 +76,8 @@ From the repository root, run `python3 -m http.server 8000` and open http://loca
 11. Reach 12 hostile kills, select a mutation, and confirm flight resumes; verify temporary upgrades reset on retry.
 
 12. Survive each wave, defeat the miniboss and flagship, check the three boss phases and hazard behavior, and confirm victory rewards and cleared-sector records.
+
+13. Select each mode, confirm correct routing and retry, test endless scaling, defeat all three rush bosses, replay the same daily seed, and confirm separate mode records survive reload.
 
 ## Credits
 
