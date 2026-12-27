@@ -222,13 +222,15 @@ export default class GameScene extends Phaser.Scene {
             y = y / len * this.ship.speed;
         } else if (this.dragId !== null) {
             const targetX = Phaser.Math.Clamp(this.dragTarget.x, 25, this.width - 25);
-            const targetY = Phaser.Math.Clamp(this.dragTarget.y, 25, this.height - 52);
+            const targetY = Phaser.Math.Clamp(this.dragTarget.y, 120, this.height - 62);
             x = (targetX - this.player.x) * 12;
             y = (targetY - this.player.y) * 12;
             const speed = Math.hypot(x, y);
             const limit=this.ship.speed*1.8;
             if(speed>limit){x*=limit/speed;y*=limit/speed;}
         }
+        // Keep the ship clear of the fixed HUD and touch action bar.
+        y=Phaser.Math.Clamp(y,(120-this.player.y)/Math.max(dt,0.001),(this.height-62-this.player.y)/Math.max(dt,0.001));
         this.player.setVelocity(x, y);
         this.engine.setPosition(this.player.x, this.player.y + 25);
         this.engine.play(Math.hypot(x, y) > 10 ? 'powering' : 'idle', true);
