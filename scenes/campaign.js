@@ -6,8 +6,8 @@ export const missions={
 };
 export const getMission=stage=>missions[stage?.name]||missions['Void Core'];
 export const phaseFor=(hp,max)=>hp>max*0.5?1:hp>max*0.25?2:3;
-export function formationPositions(kind,width=800){
- if(kind==='pairs'){const center=160+Math.random()*(width-320);return [center-45,center+45];}
+export function formationPositions(kind,width=800,random=Math.random){
+ if(kind==='pairs'){const center=160+random()*(width-320);return [center-45,center+45];}
  if(kind==='wedge')return [width*0.24,width*0.5,width*0.76];
  return [width*0.18,width*0.39,width*0.61,width*0.82];
 }
