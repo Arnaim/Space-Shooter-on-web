@@ -1,15 +1,39 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Phaser Game</title>
-
-    <script src="https://cdn.jsdelivr.net/npm/phaser@3/dist/phaser.js"></script>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#070b16">
+    <meta name="description" content="Void Shooter Rebirth: four modes of arcade space combat. Play on desktop or mobile.">
+    <title>VOID SHOOTER — Rebirth 2.0</title>
+    <link rel="icon" type="image/svg+xml" href="assets/rebirth-logo.svg">
+    <style>
+        * { box-sizing: border-box; }
+        html,body { margin:0; width:100%; height:100%; overflow:hidden; background:#070b16; color:#edf5ff; font-family:Arial,sans-serif; }
+        body { display:flex; flex-direction:column; height:100%; height:100dvh; padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); overscroll-behavior:none; }
+        #game { position:relative; flex:1; min-height:0; width:100%; overflow:hidden; }
+        canvas { display:block; touch-action:none; }
+        #mobile-tools { display:none; align-items:center; justify-content:space-between; gap:8px; padding:4px 10px; background:#11192e; font-size:12px; color:#a0adc8; }
+        #full { background:#172139; color:#70f4ff; border:1px solid #41516a; border-radius:5px; padding:7px 12px; font:inherit; min-height:34px; cursor:pointer; }
+        #boot { position:absolute; inset:0; display:grid; place-content:center; text-align:center; padding:24px; pointer-events:none; }
+        #boot[hidden] { display:none; }
+        @media (any-pointer:coarse) { #mobile-tools { display:flex; } }
+        @media (orientation:landscape) { #rotate-note { display:none; } }
+    </style>
+    <script src="https://cdn.jsdelivr.net/npm/phaser@3.90.0/dist/phaser.min.js"></script>
 </head>
-
 <body>
-
+    <div id="mobile-tools"><span>Touch ready <span id="rotate-note">· Rotate for larger controls</span></span><button id="full" type="button">Fullscreen</button></div>
+    <main id="game" aria-label="Void Shooter game"><div id="boot">Loading Rebirth…</div></main>
+    <script>
+      const full=document.getElementById('full');
+      if(!document.documentElement.requestFullscreen)full.hidden=true;
+      full.addEventListener('click',async()=>{
+        try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch{}
+      });
+      document.addEventListener('fullscreenchange',()=>{full.textContent=document.fullscreenElement?'Exit fullscreen':'Fullscreen';});
+      if(!window.Phaser)document.getElementById('boot').textContent='Game engine could not load. Check your connection and reload.';
+    </script>
     <script type="module" src="main.js"></script>
-
 </body>
 </html>
