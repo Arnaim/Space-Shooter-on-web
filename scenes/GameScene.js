@@ -1,3 +1,4 @@
+import {loadProfile,saveProfile,availableWeapons,applyPermanent,recordRun,draftChoices,applyRunUpgrade} from './progression.js';
 import { getShip, weapons, charge, fireDelay, pulseCost, pulseRadius, shieldRecharge, absorbDamage, makeCombatTextures } from './combatRules.js';
 import { palette, label, panel, playCue, hex } from './rebirthTheme.js';
 export default class GameScene extends Phaser.Scene {
@@ -45,11 +46,15 @@ export default class GameScene extends Phaser.Scene {
         this.dragId = null;
         this.nextShot = 0;
         this.invulnerableUntil = 0;
-        this.ship = getShip(data.shipId);
-        this.weapon = weapons[this.ship.weapon];
+        this.profile=loadProfile();
+        const baseShip=getShip(data.shipId);
+        this.weaponId=availableWeapons(this.profile,baseShip).includes(data.weaponId)?data.weaponId:baseShip.weapon;
+        const tuned=applyPermanent(this.profile,baseShip,weapons[this.weaponId]);
+        this.ship=tuned.ship;this.weapon=tuned.weapon;this.rechargeDelay=tuned.recharge;
+        this.nextDraft=12;this.choosingUpgrade=false;this.draftUI=[];this.runUpgradeCount=0;this.runRecorded=false;
         this.lives = this.ship.hull;
         this.shield = this.ship.shield;
-        this.energy = 0;
+        this.energy = tuned.energy;
         this.rechargeAt = 0;
         this.pulses = 0;
         this.pulseVisual = 0;
@@ -175,7 +180,7 @@ export default class GameScene extends Phaser.Scene {
     }
 
     togglePause() {
-        if (this.isGameOver) return;
+        if (this.isGameOver || this.choosingUpgrade) return;
         this.paused = !this.paused;
         this.dragId = null;
         this.player.setVelocity(0);
@@ -198,6 +203,7 @@ export default class GameScene extends Phaser.Scene {
         if (this.isGameOver) return;
         if (this.keys && Phaser.Input.Keyboard.JustDown(this.keys.pause)) this.togglePause();
         if (this.paused) return;
+        if(this.kills>=this.nextDraft){this.offerRunUpgrade();return;}
         const dt = Math.min(delta, 50) / 1000;
         this.bgVoid.tilePositionY -= 30 * dt;
         this.bgStars.tilePositionY -= 120 * dt;
@@ -274,7 +280,7 @@ export default class GameScene extends Phaser.Scene {
         this.nextShot=time+fireDelay(this.weapon,this.energy);
         for(const angle of this.weapon.angles){
             if(this.bullets.isFull())break;
-            const b=this.bullets.create(this.player.x,this.player.y-25,'shot_'+this.ship.weapon);
+            const b=this.bullets.create(this.player.x,this.player.y-25,'shot_'+this.weaponId);
             b.setData('damage',this.weapon.damage);
             this.setHitbox(b,0.75);
             b.setRotation(angle);
@@ -306,7 +312,7 @@ export default class GameScene extends Phaser.Scene {
     }
     updateCombat(time,dt){
         if(this.shield<this.ship.shield && time>=this.rechargeAt){
-            this.shield++;this.rechargeAt=time+shieldRecharge;this.refreshCombatHUD();
+            this.shield++;this.rechargeAt=time+this.rechargeDelay;this.refreshCombatHUD();
         }
         for(const e of this.enemies.getChildren()){
             if(!e.active)continue;
@@ -380,16 +386,53 @@ export default class GameScene extends Phaser.Scene {
         if(this.isGameOver||now<this.invulnerableUntil)return false;
         const result=absorbDamage(this.lives,this.shield);
         this.lives=result.hull;this.shield=result.shield;
-        this.rechargeAt=now+shieldRecharge;this.invulnerableUntil=now+900;
+        this.rechargeAt=now+this.rechargeDelay;this.invulnerableUntil=now+900;
         this.refreshCombatHUD();playCue(this,'hit');
         this.cameras.main.shake(120,0.003);
         if(this.lives<=0){
             this.isGameOver=true;this.dragId=null;this.physics.pause();
             this.spawnEvent.remove();this.asteroidEvent.remove();this.music?.stop();
             this.pauseButton.disableInteractive();this.pulseButton.disableInteractive();
-            this.time.delayedCall(700,()=>this.scene.start('GameOverScene',{score:this.score,stage:this.stage,shipId:this.ship.id,kills:this.kills,elapsed:Math.floor(this.flightTime),pulses:this.pulses}));
+            const report=this.finalizeRun();
+            this.time.delayedCall(700,()=>this.scene.start('GameOverScene',report));
         }
         return true;
+    }
+
+    finalizeRun(victory=false){
+        const report={score:this.score,stage:this.stage,shipId:this.ship.id,weaponId:this.weaponId,kills:this.kills,elapsed:Math.floor(this.flightTime),pulses:this.pulses,victory,runUpgrades:this.runUpgradeCount};
+        if(!this.runRecorded){
+            this.runRecorded=true;
+            const profile=loadProfile();
+            this.runReward=recordRun(profile,report);
+            this.runReward.saved=saveProfile(profile);
+        }
+        return {...report,reward:this.runReward};
+    }
+    offerRunUpgrade(){
+        if(this.isGameOver||this.paused||this.choosingUpgrade)return;
+        this.nextDraft+=12;this.togglePause();this.choosingUpgrade=true;
+        this.pauseLabel?.destroy();this.pauseLabel=null;
+        this.pauseButton.disableInteractive();
+        const shade=this.add.rectangle(400,300,800,600,0x070b16,0.92).setDepth(50);
+        const title=label(this,400,111,'VOID MUTATION',34,'#c7aaff',{fontStyle:'bold'}).setOrigin(0.5).setDepth(51);
+        const note=label(this,400,157,'Choose one temporary upgrade. Flight resumes immediately.',17,palette.muted).setOrigin(0.5).setDepth(51);
+        this.draftUI=[shade,title,note];
+        draftChoices().forEach((u,i)=>{
+            const y=230+i*88;
+            const bg=this.add.rectangle(400,y,610,72,0x172139).setStrokeStyle(1,palette.purple).setDepth(51).setInteractive({useHandCursor:true});
+            const t=label(this,125,y-24,u.name.toUpperCase(),20,palette.text,{fontStyle:'bold'}).setDepth(52);
+            const d=label(this,125,y+7,u.detail,15,palette.muted).setDepth(52);
+            bg.on('pointerdown',(pointer,x,y,event)=>{event.stopPropagation();this.chooseRunUpgrade(u.id);});
+            this.draftUI.push(bg,t,d);
+        });
+    }
+    chooseRunUpgrade(id){
+        if(!this.choosingUpgrade||!applyRunUpgrade(this,id))return;
+        this.runUpgradeCount++;
+        this.draftUI.forEach(o=>o.destroy());this.draftUI=[];
+        this.choosingUpgrade=false;this.pauseButton.setInteractive({useHandCursor:true});
+        this.togglePause();this.refreshCombatHUD();playCue(this,'select');
     }
 
     createExplosion(x, y, animType) {
