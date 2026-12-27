@@ -1,6 +1,6 @@
 // Sector mission plans. Waves are timed in active flight seconds, not wall time.
 export const missions={
- 'Nebula Alpha':{id:'nebula',name:'FIRST SIGNAL',brief:'Escort the last beacon through the debris field.',hazard:'Debris showers',waves:[{duration:18,formation:'line',interval:1.8},{duration:18,formation:'wedge',interval:1.7},{duration:18,formation:'pairs',interval:1.5}],boss:{name:'BEACON WARDEN',hp:48,color:0x70f4ff,pattern:'fan'}},
+ 'Nebula Alpha':{id:'nebula',name:'FIRST SIGNAL',brief:'Reach the last beacon through the debris field.',hazard:'Debris showers',waves:[{duration:18,formation:'line',interval:1.8},{duration:18,formation:'wedge',interval:1.7},{duration:18,formation:'pairs',interval:1.5}],boss:{name:'BEACON WARDEN',hp:48,color:0x70f4ff,pattern:'fan'}},
  'Void Core':{id:'core',name:'INTO THE ANOMALY',brief:'Break the blockade around the unstable Void relay.',hazard:'Gravity currents',waves:[{duration:20,formation:'pairs',interval:1.7},{duration:20,formation:'wedge',interval:1.5},{duration:20,formation:'line',interval:1.3}],boss:{name:'RIFT LEVIATHAN',hp:72,color:0xa98aff,pattern:'spiral'}},
  'Nautolan Prime':{id:'prime',name:'LAST LIGHT',brief:'Destroy the flagship before it reaches the frontier.',hazard:'Ion strikes',waves:[{duration:22,formation:'wedge',interval:1.5},{duration:22,formation:'pairs',interval:1.3},{duration:22,formation:'line',interval:1.2}],boss:{name:'NAUTOLAN DREADNOUGHT',hp:105,color:0xff789c,pattern:'siege'}}
 };
