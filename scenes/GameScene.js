@@ -36,207 +36,266 @@ export default class GameScene extends Phaser.Scene {
         this.load.audio('gameMusic', 'Loops/mp3/Sci-Fi 1 Loop.mp3');
     }
 
-    init(data) {
-        this.stage = data.stage || { name: 'Normal', difficulty: 'Medium' };
+    init(data = {}) {
+        this.stage = data.stage || { name: 'Void Core', difficulty: 'Medium' };
+        this.isGameOver = false;
+        this.paused = false;
+        this.dragId = null;
+        this.nextShot = 0;
+        this.invulnerableUntil = 0;
+        this.lives = 3;
+        this.score = 0;
     }
 
     create() {
-        // screen size
         this.width = this.scale.width;
         this.height = this.scale.height;
-
-        // Music
-        this.music = this.sound.add('gameMusic', { loop: true, volume: 0.4 });
-        this.music.play();
-
-        // Parallax Backgrounds
         this.bgVoid = this.add.tileSprite(0, 0, this.width, this.height, 'bg_void').setOrigin(0);
         this.bgStars = this.add.tileSprite(0, 0, this.width, this.height, 'bg_stars').setOrigin(0);
-
-        // Define Animations
-        this.anims.create({
-            key: 'idle',
-            frames: this.anims.generateFrameNumbers('engine_idle', { start: 0, end: 3 }),
-            frameRate: 10,
-            repeat: -1
-        });
-
-        this.anims.create({
-            key: 'powering',
-            frames: this.anims.generateFrameNumbers('engine_powering', { start: 0, end: 3 }),
-            frameRate: 10,
-            repeat: -1
-        });
-
-        // Explosion animations for different types
-        ['scout', 'fighter', 'frigate'].forEach(type => {
-            if (this.textures.exists('explode_' + type)) {
-                this.anims.create({
-                    key: 'explode_' + type,
-                    frames: this.anims.generateFrameNumbers('explode_' + type, { start: 0, end: 8 }),
-                    frameRate: 15,
-                    hideOnComplete: true
-                });
+        const animate = (key, texture, rate, repeat = 0) => {
+            if (!this.anims.exists(key) && this.textures.exists(texture)) {
+                this.anims.create({ key, frames: this.anims.generateFrameNumbers(texture), frameRate: rate, repeat });
             }
-        });
+        };
+        animate('idle', 'engine_idle', 10, -1);
+        animate('powering', 'engine_powering', 12, -1);
+        for (const type of ['scout', 'fighter', 'frigate']) animate('explode_' + type, 'explode_' + type, 15);
 
-        // Player (physics enabled)
-        this.player = this.physics.add.sprite(this.width / 2, this.height - 100, 'player_full');
-        this.player.setDepth(10);
-
-        // Engine Animation (attached to player)
-        this.engine = this.add.sprite(this.player.x, this.player.y + 25, 'engine_idle');
+        this.player = this.physics.add.sprite(this.width / 2, this.height - 100, 'player_full').setDepth(10);
+        this.player.setCollideWorldBounds(true);
+        this.setHitbox(this.player, 0.62);
+        this.engine = this.add.sprite(this.player.x, this.player.y + 25, 'engine_idle').setDepth(9);
         this.engine.play('idle');
-        this.engine.setDepth(9);
+        this.enemies = this.physics.add.group({ maxSize: 64 });
+        this.asteroids = this.physics.add.group({ maxSize: 24 });
+        this.bullets = this.physics.add.group({ maxSize: 96 });
 
-        // groups
-        this.enemies = this.physics.add.group();
-        this.asteroids = this.physics.add.group();
-        this.bullets = this.physics.add.group();
+        const textStyle = { fontSize: '22px', color: '#ffffff', backgroundColor: '#08101c', padding: { x: 8, y: 4 } };
+        this.livesText = this.add.text(this.width - 16, 12, 'Hull: 3 / 3', textStyle).setOrigin(1, 0).setDepth(20);
+        this.scoreText = this.add.text(16, 12, 'Score: 0', textStyle).setDepth(20);
+        this.add.text(16, 49, this.stage.name, { fontSize: '16px', color: '#9ddfff' }).setDepth(20);
+        this.add.text(16, this.height - 22, 'WASD / arrows • Hold SPACE • Drag to move + fire', { fontSize: '13px', color: '#a9b8cf' }).setDepth(20);
+        const settings = { Easy: [1500, 155], Medium: [1000, 200], Hard: [650, 250] };
+        const [delay, speed] = settings[this.stage.difficulty] || settings.Medium;
+        this.enemySpeed = speed;
+        this.spawnEvent = this.time.addEvent({ delay, callback: this.spawnEnemy, callbackScope: this, loop: true });
+        this.asteroidEvent = this.time.addEvent({ delay: 3000, callback: this.spawnAsteroid, callbackScope: this, loop: true });
 
-        // UI
-        this.lives = 3;
-        this.livesText = this.add.text(this.width - 150, 20, 'Lives: 3', { fontSize: '24px', fill: '#ffffff' });
-        this.score = 0;
-        this.scoreText = this.add.text(20, 20, 'Score: 0', { fontSize: '24px', fill: '#ffffff' });
-        this.add.text(20, 50, 'Stage: ' + this.stage.name, { fontSize: '18px', fill: '#00ff00' });
-
-        // Difficulty scaling based on stage
-        let baseDelay = 1000;
-        if (this.stage.difficulty === 'Easy') baseDelay = 1500;
-        if (this.stage.difficulty === 'Hard') baseDelay = 600;
-
-        this.spawnDelay = baseDelay;
-        this.enemySpeed = 200;
-        
-        this.spawnEvent = this.time.addEvent({
-            delay: this.spawnDelay,
-            callback: this.spawnEnemy,
-            callbackScope: this,
-            loop: true
-        });
-
-        this.time.addEvent({
-            delay: 3000,
-            callback: this.spawnAsteroid,
-            callbackScope: this,
-            loop: true
-        });
-
-        // Collisions
         this.physics.add.overlap(this.bullets, this.enemies, this.hitBulletEnemy, null, this);
-        this.physics.add.overlap(this.bullets, this.asteroids, (b, a) => { b.destroy(); }, null, this);
+        this.physics.add.overlap(this.bullets, this.asteroids, this.hitBulletAsteroid, null, this);
         this.physics.add.overlap(this.player, this.enemies, this.hitEnemy, null, this);
         this.physics.add.overlap(this.player, this.asteroids, this.hitEnemy, null, this);
 
-        // Controls
-        this.keys = this.input.keyboard.addKeys({ up: 'W', down: 'S', left: 'A', right: 'D' });
-        this.spaceKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE);
+        const keyboard = this.input.keyboard;
+        this.keys = keyboard?.addKeys({ up: 'W', down: 'S', left: 'A', right: 'D', fire: 'SPACE', pause: 'ESC' });
+        this.cursors = keyboard?.createCursorKeys();
+        this.pauseButton = this.add.text(this.width - 16, 52, 'II  PAUSE', textStyle).setOrigin(1, 0).setDepth(30).setInteractive({ useHandCursor: true });
+        this.pauseButton.on('pointerdown', (pointer, x, y, event) => { event.stopPropagation(); this.togglePause(); });
+        this.input.on('pointerdown', this.startDrag, this);
+        this.input.on('pointermove', this.moveDrag, this);
+        this.input.on('pointerup', this.endDrag, this);
+        this.input.on('pointerupoutside', this.endDrag, this);
+        this.game.events.on('blur', this.onBlur, this);
 
-        // Mobile: Tap to shoot, Drag to move
-        this.input.on('pointerdown', () => this.fireBullet());
-        this.input.on('pointermove', (pointer) => {
-            if (pointer.isDown) {
-                this.player.x = pointer.x;
-                this.player.y = pointer.y - 50;
-            }
-        });
+        if (this.cache.audio.exists('gameMusic')) {
+            this.music = this.sound.add('gameMusic', { loop: true, volume: 0.4 });
+            this.music.play();
+        }
+        this.events.once('shutdown', this.cleanup, this);
     }
 
-    update() {
-        this.bgVoid.tilePositionY -= 0.5;
-        this.bgStars.tilePositionY -= 2;
+    setHitbox(sprite, ratio) {
+        sprite.body.setSize(sprite.width * ratio, sprite.height * ratio, true);
+    }
 
-        let isMoving = false;
-        if (this.keys.left.isDown) { this.player.x -= 5; isMoving = true; }
-        else if (this.keys.right.isDown) { this.player.x += 5; isMoving = true; }
-        if (this.keys.up.isDown) { this.player.y -= 5; isMoving = true; }
-        else if (this.keys.down.isDown) { this.player.y += 5; isMoving = true; }
+    startDrag(pointer) {
+        if (this.isGameOver || this.paused || this.dragId !== null) return;
+        this.dragId = pointer.id;
+        this.dragTarget = { x: pointer.x, y: pointer.y - (pointer.wasTouch ? 44 : 0) };
+        this.fireBullet(this.time.now);
+    }
 
-        this.player.x = Phaser.Math.Clamp(this.player.x, 25, this.width - 25);
-        this.player.y = Phaser.Math.Clamp(this.player.y, 25, this.height - 25);
-
-        this.engine.x = this.player.x;
-        this.engine.y = this.player.y + 25;
-
-        if (isMoving || this.input.activePointer.isDown) {
-            if (this.engine.anims.currentAnim.key !== 'powering') this.engine.play('powering');
-        } else {
-            if (this.engine.anims.currentAnim.key !== 'idle') this.engine.play('idle');
+    moveDrag(pointer) {
+        if (pointer.id === this.dragId && pointer.isDown) {
+            this.dragTarget.x = pointer.x;
+            this.dragTarget.y = pointer.y - (pointer.wasTouch ? 44 : 0);
         }
+    }
 
-        if (Phaser.Input.Keyboard.JustDown(this.spaceKey)) this.fireBullet();
+    endDrag(pointer) {
+        if (pointer.id === this.dragId) this.dragId = null;
+    }
+
+    onBlur() {
+        this.dragId = null;
+        this.input.keyboard?.resetKeys();
+        if (!this.paused && !this.isGameOver) this.togglePause();
+    }
+
+    togglePause() {
+        if (this.isGameOver) return;
+        this.paused = !this.paused;
+        this.dragId = null;
+        this.player.setVelocity(0);
+        this.spawnEvent.paused = this.paused;
+        this.asteroidEvent.paused = this.paused;
+        this.pauseButton.setText(this.paused ? '▶ RESUME' : 'II  PAUSE');
+        if (this.paused) {
+            this.physics.pause();
+            this.music?.pause();
+            this.pauseLabel = this.add.text(this.width / 2, this.height / 2, 'PAUSED\nPress Esc or tap Resume', { align: 'center', fontSize: '25px', color: '#ffffff', backgroundColor: '#08101c', padding: { x: 22, y: 18 } }).setOrigin(0.5).setDepth(40);
+        } else {
+            this.physics.resume();
+            this.music?.resume();
+            this.pauseLabel?.destroy();
+            this.pauseLabel = null;
+        }
+    }
+
+    update(time, delta) {
+        if (this.isGameOver) return;
+        if (this.keys && Phaser.Input.Keyboard.JustDown(this.keys.pause)) this.togglePause();
+        if (this.paused) return;
+        const dt = Math.min(delta, 50) / 1000;
+        this.bgVoid.tilePositionY -= 30 * dt;
+        this.bgStars.tilePositionY -= 120 * dt;
+
+        const down = (key, cursor) => Boolean(this.keys?.[key]?.isDown || this.cursors?.[cursor]?.isDown);
+        let x = Number(down('right', 'right')) - Number(down('left', 'left'));
+        let y = Number(down('down', 'down')) - Number(down('up', 'up'));
+        const len = Math.hypot(x, y);
+        if (len > 0) {
+            x = x / len * 300;
+            y = y / len * 300;
+        } else if (this.dragId !== null) {
+            const targetX = Phaser.Math.Clamp(this.dragTarget.x, 25, this.width - 25);
+            const targetY = Phaser.Math.Clamp(this.dragTarget.y, 25, this.height - 25);
+            x = (targetX - this.player.x) * 12;
+            y = (targetY - this.player.y) * 12;
+            const speed = Math.hypot(x, y);
+            if (speed > 620) { x *= 620 / speed; y *= 620 / speed; }
+        }
+        this.player.setVelocity(x, y);
+        this.engine.setPosition(this.player.x, this.player.y + 25);
+        this.engine.play(Math.hypot(x, y) > 10 ? 'powering' : 'idle', true);
+        if (this.keys?.fire?.isDown || this.dragId !== null) this.fireBullet(time);
+
+        const flashing = time < this.invulnerableUntil && Math.floor(time / 90) % 2 === 0;
+        this.player.setAlpha(flashing ? 0.45 : 1);
+        this.engine.setAlpha(flashing ? 0.45 : 1);
+        for (const group of [this.enemies, this.asteroids, this.bullets]) {
+            for (const obj of group.getChildren().slice()) {
+                if (obj.y > this.height + 100 || obj.y < -120 || obj.x < -120 || obj.x > this.width + 120) obj.destroy();
+            }
+        }
     }
 
     spawnEnemy() {
+        if (this.paused || this.isGameOver || this.enemies.isFull()) return;
         const types = [
-            { key: 'enemy_scout', speedMult: 1, score: 10, anim: 'scout' },
-            { key: 'enemy_fighter', speedMult: 1.2, score: 20, anim: 'fighter' },
-            { key: 'enemy_frigate', speedMult: 0.8, score: 30, anim: 'frigate' }
+            { key: 'enemy_scout', speedMult: 1, score: 10, anim: 'scout', hp: 1 },
+            { key: 'enemy_fighter', speedMult: 1.2, score: 20, anim: 'fighter', hp: 2 },
+            { key: 'enemy_frigate', speedMult: 0.8, score: 30, anim: 'frigate', hp: 3 }
         ];
         const type = Phaser.Utils.Array.GetRandom(types);
-        
-        let x = Phaser.Math.Between(50, this.width - 50);
-        let enemy = this.enemies.create(x, -50, type.key);
-        enemy.setData('type', type);
+        const enemy = this.enemies.create(Phaser.Math.Between(50, this.width - 50), -50, type.key);
+        enemy.setData('type', type).setData('hp', type.hp);
+        this.setHitbox(enemy, 0.7);
         enemy.setVelocityY(this.enemySpeed * type.speedMult);
     }
 
     spawnAsteroid() {
-        let x = Phaser.Math.Between(50, this.width - 50);
-        let asteroid = this.asteroids.create(x, -50, 'asteroid');
+        if (this.paused || this.isGameOver || this.asteroids.isFull()) return;
+        const asteroid = this.asteroids.create(Phaser.Math.Between(50, this.width - 50), -50, 'asteroid');
+        asteroid.setData('hp', 3);
+        this.setHitbox(asteroid, 0.75);
         asteroid.setVelocityY(this.enemySpeed * 0.5);
         asteroid.setAngularVelocity(Phaser.Math.Between(-100, 100));
     }
 
-    fireBullet() {
-        let bullet = this.bullets.create(this.player.x, this.player.y - 30, 'bullet');
-        bullet.body.setVelocityY(-500);
+    fireBullet(time) {
+        if (this.isGameOver || this.paused || time < this.nextShot || this.bullets.isFull()) return;
+        this.nextShot = time + 150;
+        const bullet = this.bullets.create(this.player.x, this.player.y - 30, 'bullet');
+        this.setHitbox(bullet, 0.8);
+        bullet.setVelocityY(-580);
     }
 
     hitBulletEnemy(bullet, enemy) {
-        const type = enemy.getData('type');
-        let x = enemy.x;
-        let y = enemy.y;
+        if (this.isGameOver || !bullet.active || !enemy.active) return;
         bullet.destroy();
+        const hp = enemy.getData('hp') - 1;
+        enemy.setData('hp', hp);
+        if (hp > 0) return this.flashHit(enemy);
+        const type = enemy.getData('type');
+        const { x, y } = enemy;
         enemy.destroy();
         this.createExplosion(x, y, type.anim);
-        this.score += type.score;
+        this.addScore(type.score);
+    }
+
+    hitBulletAsteroid(bullet, asteroid) {
+        if (this.isGameOver || !bullet.active || !asteroid.active) return;
+        bullet.destroy();
+        const hp = asteroid.getData('hp') - 1;
+        asteroid.setData('hp', hp);
+        if (hp > 0) return this.flashHit(asteroid);
+        const { x, y } = asteroid;
+        asteroid.destroy();
+        this.createExplosion(x, y, 'scout');
+        this.addScore(5);
+    }
+
+    flashHit(obj) {
+        obj.setTint(0xffb8a0);
+        this.time.delayedCall(80, () => { if (obj.active) obj.clearTint(); });
+    }
+
+    addScore(points) {
+        this.score += points;
         this.scoreText.setText('Score: ' + this.score);
     }
 
     hitEnemy(player, enemy) {
-        if (this.isGameOver) return;
-        const type = enemy.getData('type') || { anim: 'scout' };
-        let x = enemy.x; let y = enemy.y;
+        if (this.isGameOver || !enemy.active || this.time.now < this.invulnerableUntil) return;
+        const { x, y } = enemy;
+        const type = enemy.getData('type');
         enemy.destroy();
-        this.createExplosion(x, y, type.anim);
-
-        this.lives -= 1;
-        this.livesText.setText('Lives: ' + this.lives);
-
-        if (this.lives === 2) this.player.setTexture('player_slight');
-        else if (this.lives === 1) this.player.setTexture('player_damaged');
-        else if (this.lives === 0) this.player.setTexture('player_very');
-
-        this.player.setTint(0xff0000);
-        this.time.delayedCall(200, () => this.player.clearTint());
-
+        this.createExplosion(x, y, type?.anim || 'scout');
+        this.lives--;
+        this.livesText.setText('Hull: ' + this.lives + ' / 3');
+        player.setTexture(this.lives === 2 ? 'player_slight' : this.lives === 1 ? 'player_damaged' : 'player_very');
+        this.setHitbox(player, 0.62);
+        this.invulnerableUntil = this.time.now + 1100;
+        this.cameras.main.shake(120, 0.003);
         if (this.lives <= 0) {
             this.isGameOver = true;
+            this.dragId = null;
             this.physics.pause();
-            this.music.stop();
-            this.time.delayedCall(1000, () => this.scene.start('GameOverScene', { score: this.score }));
+            this.spawnEvent.remove();
+            this.asteroidEvent.remove();
+            this.music?.stop();
+            this.pauseButton.disableInteractive();
+            this.time.delayedCall(700, () => this.scene.start('GameOverScene', { score: this.score, stage: this.stage }));
         }
     }
 
     createExplosion(x, y, animType) {
-        let explosion = this.add.sprite(x, y, 'explode_' + animType);
-        if (this.anims.exists('explode_' + animType)) {
-            explosion.play('explode_' + animType);
-        } else {
-            explosion.destroy();
-        }
+        const key = 'explode_' + animType;
+        if (!this.anims.exists(key)) return;
+        const explosion = this.add.sprite(x, y, key).setDepth(11);
+        explosion.once('animationcomplete', () => explosion.destroy());
+        explosion.play(key);
     }
 
+    cleanup() {
+        this.game.events.off('blur', this.onBlur, this);
+        this.input.off('pointerdown', this.startDrag, this);
+        this.input.off('pointermove', this.moveDrag, this);
+        this.input.off('pointerup', this.endDrag, this);
+        this.input.off('pointerupoutside', this.endDrag, this);
+        this.music?.destroy();
+        this.music = null;
+        this.dragId = null;
+    }
 }
