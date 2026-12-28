@@ -1,3 +1,4 @@
+import {miniHull,ambience,musicTracks,combatStats,mutationFeedback,drawAtmosphere} from './flightPolish.js';
 import {modeOf,modeNames,seededRandom,endlessWave,endlessSpeed,endlessInterval,endlessFormation,rushOrder} from './modes.js';
 import {getMission,phaseFor,formationPositions,bossAngles,makeBossTextures} from './campaign.js';
 import {loadProfile,saveProfile,availableWeapons,applyPermanent,recordRun,draftChoices,applyRunUpgrade} from './progression.js';
@@ -38,7 +39,10 @@ export default class GameScene extends Phaser.Scene {
         this.load.image('bg_stars', 'Foozle_2DS0015_Void_EnvironmentPack/Backgrounds/PNGs/Condesed/Starry background  - Layer 02 - Stars.png');
 
         // Audio
-        this.load.audio('gameMusic', 'Loops/mp3/Sci-Fi 1 Loop.mp3');
+        this.load.image('bg_far','Foozle_2DS0015_Void_EnvironmentPack/Backgrounds/PNGs/Condesed/Starry background  - Layer 03 - Stars.png');
+        for(const n of musicTracks(this.mode,this.mission.id)){
+            if(!this.cache.audio.exists('flightMusic'+n))this.load.audio('flightMusic'+n,['Loops/ogg/Sci-Fi '+n+' Loop.ogg','Loops/mp3/Sci-Fi '+n+' Loop.mp3']);
+        }
     }
 
     init(data = {}) {
@@ -67,6 +71,7 @@ export default class GameScene extends Phaser.Scene {
         this.flightTime = 0;
         this.trailTimer = 0;
         this.fx = [];
+        this.mutationRanks={};this.feedbackUntil=0;this.atmosphereKey=null;this.musicTrack=null;this.music=null;
         this.mission=getMission(this.stage);this.waveIndex=0;this.missionState='wave';this.stateStart=0;this.nextFormation=1;this.nextHazard=7;this.hazard=null;this.boss=null;this.bossDefeated=false;
     }
 
@@ -79,8 +84,8 @@ export default class GameScene extends Phaser.Scene {
         this.accent = this.stage.color || ({Easy:palette.cyan,Medium:palette.purple,Hard:palette.danger}[this.stage.difficulty]) || palette.purple;
         this.bgVoid.setTint(this.accent);
         this.bgStars.setAlpha(0.8);
-        const haze = this.add.graphics();
-        for(let i=9;i>0;i--) haze.fillStyle(this.accent,0.017).fillCircle(this.width*0.72,this.height*0.42,i*32);
+        this.bgFar=this.add.tileSprite(0,0,this.width,this.height,'bg_far').setOrigin(0).setAlpha(0.23);
+        this.atmosphereGraphics=this.add.graphics();
         this.dust = Array.from({length:45},(_,i)=>({x:(i*109.7)%this.width,y:(i*71.3)%this.height,speed:25+i%30,size:i%8===0?2:1}));
         this.dustGraphics=this.add.graphics().setDepth(1);
         this.fxGraphics=this.add.graphics().setDepth(8);
@@ -125,8 +130,9 @@ export default class GameScene extends Phaser.Scene {
         this.timeText=label(this,575,28,'00:00',20,palette.text).setDepth(21);
         label(this,575,57,'FLIGHT',11,palette.muted).setDepth(21);
         this.add.rectangle(400,580,800,40,palette.bg,0.9).setDepth(20);
-        label(this,15,565,this.weapon.name.toUpperCase()+' / HOLD SPACE OR DRAG',13,palette.muted).setDepth(21);
-        label(this,15,582,'Q / PULSE: clears nearby hostile fire',11,palette.muted).setDepth(21);
+        this.statsText=label(this,15,563,'',14,palette.text,{fontStyle:'bold'}).setDepth(21);
+        this.mutationsText=label(this,15,582,'',12,'#c7aaff').setDepth(21);
+        this.feedbackText=label(this,400,539,'',18,'#f5ddff',{backgroundColor:'#172139',padding:{x:9,y:5}}).setOrigin(0.5).setDepth(26).setVisible(false);
         this.pulseButton=this.add.text(785,560,'VOID PULSE [Q]',textStyle).setOrigin(1,0).setDepth(30).setInteractive({useHandCursor:true});
         this.pulseButton.on('pointerdown',(pointer,x,y,event)=>{event.stopPropagation();this.activatePulse();});
         this.refreshCombatHUD();
@@ -156,10 +162,7 @@ export default class GameScene extends Phaser.Scene {
         this.input.on('pointerupoutside', this.endDrag, this);
         this.game.events.on('blur', this.onBlur, this);
 
-        if (this.cache.audio.exists('gameMusic')) {
-            this.music = this.sound.add('gameMusic', { loop: true, volume: 0.4 });
-            this.music.play();
-        }
+        this.refreshAtmosphere();
         this.events.once('shutdown', this.cleanup, this);
         this.cameras.main.fadeIn(300,8,11,25);
     }
@@ -221,18 +224,21 @@ export default class GameScene extends Phaser.Scene {
         const dt = Math.min(delta, 50) / 1000;
         this.bgVoid.tilePositionY -= 30 * dt;
         this.bgStars.tilePositionY -= 120 * dt;
+        this.bgFar.tilePositionY-=55*dt;
         this.flightTime += dt;
         const combatTime=this.flightTime*1000;
         if(this.keys?.pulse && Phaser.Input.Keyboard.JustDown(this.keys.pulse))this.activatePulse();
         this.updateMission();
         if(this.isGameOver)return;
+        this.refreshAtmosphere();
         this.updateCombat(combatTime,dt);
+        if(this.flightTime>=this.feedbackUntil)this.feedbackText.setVisible(false);
         const seconds=Math.floor(this.flightTime);
         this.timeText.setText(String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0'));
         this.dustGraphics.clear();
         for(const s of this.dust){s.y=(s.y+s.speed*dt)%this.height;this.dustGraphics.fillStyle(this.accent,0.46).fillRect(s.x,s.y,s.size,s.size);}
         this.trailTimer+=dt;
-        if(this.trailTimer>=0.035){this.trailTimer=0;this.emitFX(this.player.x,this.player.y+26,2,this.accent, true);}
+        if(this.trailTimer>=0.035){this.trailTimer=0;this.emitFX(this.player.x,this.player.y+26,this.mutationRanks.drive?4:2,this.mutationRanks.drive?0xffbb79:this.accent, true);}
         this.updateFX(dt);
 
         const down = (key, cursor) => Boolean(this.keys?.[key]?.isDown || this.cursors?.[cursor]?.isDown);
@@ -299,6 +305,7 @@ export default class GameScene extends Phaser.Scene {
             if(this.bullets.isFull())break;
             const b=this.bullets.create(this.player.x,this.player.y-25,'shot_'+this.weaponId);
             b.setData('damage',this.weapon.damage);
+            if(this.mutationRanks.power)b.setTint(0xffbb79);
             this.setHitbox(b,0.75);
             b.setRotation(angle);
             b.setVelocity(Math.sin(angle)*this.weapon.speed,-Math.cos(angle)*this.weapon.speed);
@@ -368,6 +375,10 @@ export default class GameScene extends Phaser.Scene {
         this.energyFill.setDisplaySize(Math.max(1,152*this.energy/100),10).setAlpha(this.energy>0?1:0);
         this.energyText.setText(this.energy+'% / '+(this.energy>=70?'OVERDRIVE':this.energy>=pulseCost?'PULSE READY':'PULSE 50%'));
         this.pulseButton.setAlpha(this.energy>=pulseCost?1:0.5);
+        this.statsText.setText(combatStats(this));
+        const names={rapid:'RAPID',power:'POWER',drive:'DRIVE',shield:'RECHARGE'};
+        const active=Object.keys(names).filter(k=>this.mutationRanks[k]).map(k=>names[k]+' ×'+this.mutationRanks[k]);
+        this.mutationsText.setText(active.length?'MUTATIONS: '+active.join(' / '):this.weapon.name.toUpperCase()+' / HOLD SPACE OR DRAG TO FIRE');
     }
     activatePulse(){
         if(this.isGameOver||this.paused||this.energy<pulseCost)return false;
@@ -412,6 +423,23 @@ export default class GameScene extends Phaser.Scene {
         return true;
     }
 
+    refreshAtmosphere(){
+        const wave=this.mode==='endless'?this.modeWave:this.waveIndex+1;
+        const a=ambience(this.mission,this.mode,wave,this.missionState,this.rushIndex);
+        if(a.key!==this.atmosphereKey){
+            this.atmosphereKey=a.key;this.accent=a.color;
+            this.bgVoid.setTint(a.color);this.bgFar.setTint(a.color);
+            this.bgFar.setAlpha(a.final||a.guard?0.38:0.23);
+            drawAtmosphere(this.atmosphereGraphics,a,this.width,this.height);
+            this.atmosphereGraphics.setAlpha(0.15);
+            this.tweens.killTweensOf(this.atmosphereGraphics);
+            this.tweens.add({targets:this.atmosphereGraphics,alpha:1,duration:850});
+        }
+        if(a.track!==this.musicTrack&&this.cache.audio.exists('flightMusic'+a.track)){
+            this.music?.destroy();this.music=this.sound.add('flightMusic'+a.track,{loop:true,volume:0.4});
+            this.musicTrack=a.track;this.music.play();
+        }
+    }
     showBanner(text,seconds=2){
         this.banner.setText(text).setVisible(true);this.bannerUntil=this.flightTime+seconds;
     }
@@ -478,7 +506,7 @@ export default class GameScene extends Phaser.Scene {
         this.spawnBoss(false);
     }
     spawnBoss(mini){
-        const m=this.mission,b=mini?{name:'VOID SENTINEL',hp:30,color:0xffbb79,pattern:'fan'}:m.boss;
+        const m=this.mission,b=mini?{name:'VOID SENTINEL',hp:miniHull[m.id]||30,color:0xffbb79,pattern:'fan'}:m.boss;
         const type={boss:true,anim:'frigate',score:mini?100:300,energy:mini?25:50,hp:b.hp,pattern:b.pattern,name:b.name,color:b.color,mini};
         const e=this.enemies.create(this.width/2,205,'boss_'+(mini?'mini':m.id)).setDepth(6);
         e.setData('type',type).setData('hp',b.hp).setData('nextFire',this.flightTime*1000+1500).setData('tick',0);
@@ -558,13 +586,22 @@ export default class GameScene extends Phaser.Scene {
             const y=230+i*88;
             const bg=this.add.rectangle(400,y,610,72,0x172139).setStrokeStyle(1,palette.purple).setDepth(51).setInteractive({useHandCursor:true});
             const t=label(this,125,y-24,u.name.toUpperCase(),20,palette.text,{fontStyle:'bold'}).setDepth(52);
-            const d=label(this,125,y+7,u.detail,15,palette.muted).setDepth(52);
+            const preview={ship:{...this.ship},weapon:{...this.weapon},lives:this.lives,shield:this.shield,energy:this.energy,rechargeDelay:this.rechargeDelay};
+            const before={delay:this.weapon.delay,damage:this.weapon.damage,speed:this.ship.speed,recharge:this.rechargeDelay,hull:this.lives,shield:this.shield,energy:this.energy};
+            applyRunUpgrade(preview,u.id);
+            const d=label(this,125,y+7,mutationFeedback(u.id,before,preview),16,'#c7aaff').setDepth(52);
             bg.on('pointerdown',(pointer,x,y,event)=>{event.stopPropagation();this.chooseRunUpgrade(u.id);});
             this.draftUI.push(bg,t,d);
         });
     }
     chooseRunUpgrade(id){
-        if(!this.choosingUpgrade||!applyRunUpgrade(this,id))return;
+        if(!this.choosingUpgrade)return;
+        const before={delay:this.weapon.delay,damage:this.weapon.damage,speed:this.ship.speed,recharge:this.rechargeDelay,hull:this.lives,shield:this.shield,energy:this.energy};
+        if(!applyRunUpgrade(this,id))return;
+        if(id==='shield')this.rechargeAt=Math.max(this.flightTime*1000,this.rechargeAt-(before.recharge-this.rechargeDelay));
+        if(['rapid','power','drive','shield'].includes(id))this.mutationRanks[id]=(this.mutationRanks[id]||0)+1;
+        this.feedbackText.setText(mutationFeedback(id,before,this)).setVisible(true);this.feedbackUntil=this.flightTime+3;
+        this.emitFX(this.player.x,this.player.y,24,id==='repair'?0x70f4ff:0xc7aaff);
         this.runUpgradeCount++;
         this.draftUI.forEach(o=>o.destroy());this.draftUI=[];
         this.choosingUpgrade=false;this.pauseButton.setInteractive({useHandCursor:true});
