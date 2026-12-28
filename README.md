@@ -1,6 +1,6 @@
 # VOID SHOOTER — Rebirth
 
-A Phaser 3 arcade space shooter with four game modes, three ships, boss encounters, Void Energy and local pilot progression. Rebirth 2.0 is prepared for GitHub Pages.
+A Phaser 3 arcade space shooter with four game modes, three ships, boss encounters, Void Energy and local pilot progression. Rebirth 2.1 runs on GitHub Pages.
 
 ## Play on the web
 
@@ -66,6 +66,14 @@ From the repository root, run `python3 -m http.server 8000` and open http://loca
 - Each mode has its own runs, wins, high score, kills, time, best wave and boss count. Daily records retain the latest 90 played dates. These are local personal records, not online leaderboards. Legacy lifetime statistics and campaign clears are preserved.
 - All modes grant normal progression rewards. Only campaign victories advance campaign sector completion.
 
+## Rebirth 2.1 — combat feedback and atmosphere
+
+- The flight HUD displays projectile damage, effective firing cooldown, movement speed and shield recovery time, plus active mutation stacks.
+- Mutation cards preview exact before/after values; choosing one produces a confirmation and particle effect. Damage and speed mutations also change projectile or trail visuals.
+- Sector visuals evolve between waves and boss encounters. The existing soundtrack changes by sector, miniboss/final boss, Boss Rush encounter and every third Endless wave. Audio uses existing Ogg loops with MP3 fallback; this may increase initial loading time on slow connections.
+- Void Sentinel miniboss health now scales by sector: 30, 40 and 52 HP. Final boss health remains 48, 72 and 105 HP.
+- Daily challenge balance changes with the game version, so earlier scores may reflect the previous miniboss balance.
+
 ## Manual browser smoke test
 
 1. Launch the game; verify sprites and music load without console errors.
@@ -84,6 +92,8 @@ From the repository root, run `python3 -m http.server 8000` and open http://loca
 12. Survive each wave, defeat the miniboss and flagship, check the three boss phases and hazard behavior, and confirm victory rewards and cleared-sector records.
 
 13. Select each mode, confirm correct routing and retry, test endless scaling, defeat all three rush bosses, replay the same daily seed, and confirm separate mode records survive reload.
+
+14. Check the stats and before/after values after each mutation, sector backgrounds and music switches, and miniboss health in each campaign sector.
 
 ## Credits
 
